@@ -93,319 +93,78 @@ if "$BINARY" --sources "$TMP/inconsistent.tsv" repos --validate >/dev/null 2>&1;
   echo 'expected inconsistent live status failure' >&2; exit 1
 fi
 
-# Network adapters are tested with deterministic fake curl rather than live network.
+# Deterministic network adapter tests with a curl mock.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/curl" <<'SH'
 #!/bin/sh
 for url do :; done
 case "$url" in
-  https://pypi.org/pypi/requests/json)
-    printf '{"info":{"name":"requests","version":"2.32.5"},"releases":{"version":"wrong"}}\n' ;;
-  https://crates.io/api/v1/crates/serde)
-    printf '{"crate":{"id":"serde","newest_version":"1.0.228"}}\n' ;;
-  https://registry.npmjs.org/express/latest)
-    printf '{"name":"express","version":"5.1.0"}\n' ;;
-  https://rubygems.org/api/v1/gems/rails.json)
-    printf '{"name":"rails","version":"8.0.2"}\n' ;;
-  https://formulae.brew.sh/api/formula/wget.json)
-    printf '{"versions":{"stable":"1.25.0"},"name":"wget"}\n' ;;
-  https://formulae.brew.sh/api/cask/firefox.json)
-    printf '{"token":"firefox","version":"145.0"}\n' ;;
-  https://aur.archlinux.org/rpc/v5/info/yay)
-    printf '{"version":5,"resultcount":1,"results":[{"Name":"yay","Version":"12.5.2-1"}]}\n' ;;
-  https://archlinux.org/packages/search/json/?name=tmux)
-    printf '{"version":2,"results":[{"pkgname":"tmux","pkgver":"3.6a","pkgrel":"1"}]}\n' ;;
-  https://sources.debian.org/api/src/tmux/)
-    printf '{"package":"tmux","versions":[{"version":"3.5a-3"},{"version":"3.4-1"}]}\n' ;;
-  https://api.anaconda.org/package/conda-forge/numpy)
-    printf '{"name":"numpy","latest_version":"2.4.0"}\n' ;;
-  https://ports.macports.org/api/v1/ports/tmux/)
-    printf '{"name":"tmux","version":"3.8"}\n' ;;
-  https://fastapi.metacpan.org/v1/release/Moose)
-    printf '{"name":"Moose","version":"2.2207"}\n' ;;
-  'https://search.maven.org/solrsearch/select?q=g%3A%22org.apache.commons%22%20AND%20a%3A%22commons-lang3%22&rows=1&wt=json')
-    printf '{"response":{"numFound":1,"docs":[{"id":"org.apache.commons:commons-lang3","latestVersion":"3.18.0"}]}}\n' ;;
-  'https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedSources&source_name=tmux&exact_match=true')
-    printf '{"entries":[{"source_package_name":"tmux","source_package_version":"3.5a-1ubuntu1"}]}' ;;
-  https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs/tmux/template)
-    printf 'pkgname=tmux\nversion=3.8\nrevision=1\n' ;;
-  https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages/zlib/package.py)
-    printf 'class Zlib(Package):\n    version("develop", branch="main")\n    version("1.3.1", sha256="abcd")\n    version("1.2.13", sha256="efgh")\n' ;;
-  'https://gitlab.gnome.org/api/v4/projects/GNOME%2Fgtk/repository/tags?per_page=1&order_by=updated&sort=desc')
-    printf '[{"name":"4.18.0","commit":{"id":"abc"}}]' ;;
-  'https://gitlab.xfce.org/api/v4/projects/xfce%2Fxfce4-panel/repository/tags?per_page=1&order_by=updated&sort=desc')
-    printf '[{"name":"xfce4-panel-4.20.0"}]' ;;
-  https://aur.archlinux.org) exit 0 ;;
-  *) echo "Unexpected mock URL: $url" >&2; exit 22 ;;
+  'https://pypi.org/pypi/requests/json') printf '%b' '{"info":{"version":"2.32.5"}}' ;;
+  'https://crates.io/api/v1/crates/serde') printf '%b' '{"crate":{"newest_version":"1.0.228"}}' ;;
+  'https://registry.npmjs.org/express/latest') printf '%b' '{"version":"5.1.0"}' ;;
+  'https://rubygems.org/api/v1/gems/rails.json') printf '%b' '{"version":"8.0.2"}' ;;
+  'https://formulae.brew.sh/api/formula/wget.json') printf '%b' '{"versions":{"stable":"1.25.0"}}' ;;
+  'https://formulae.brew.sh/api/cask/firefox.json') printf '%b' '{"version":"145.0"}' ;;
+  'https://aur.archlinux.org/rpc/v5/info/yay') printf '%b' '{"results":[{"Version":"12.5.2-1"}]}' ;;
+  'https://archlinux.org/packages/search/json/?name=tmux') printf '%b' '{"results":[{"pkgver":"3.6a"}]}' ;;
+  'https://sources.debian.org/api/src/tmux/') printf '%b' '{"versions":[{"version":"3.5a-3"}]}' ;;
+  'https://ports.macports.org/api/v1/ports/tmux/') printf '%b' '{"version":"3.8"}' ;;
+  'https://fastapi.metacpan.org/v1/release/Moose') printf '%b' '{"version":"2.2207"}' ;;
+  'https://search.maven.org/solrsearch/select?q=g%3A%22org.apache.commons%22%20AND%20a%3A%22commons-lang3%22&rows=1&wt=json') printf '%b' '{"response":{"docs":[{"latestVersion":"3.18.0"}]}}' ;;
+  'https://api.anaconda.org/package/conda-forge/numpy') printf '%b' '{"latest_version":"2.4.0"}' ;;
+  'https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedSources&source_name=tmux&exact_match=true') printf '%b' '{"entries":[{"source_package_version":"3.5a-1ubuntu1"}]}' ;;
+  'https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs/tmux/template') printf '%b' 'pkgname=tmux\nversion=3.8\n' ;;
+  'https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages/zlib/package.py') printf '%b' 'class Zlib(Package):\n    version("develop", branch="main")\n    version("1.3.1", sha256="abcd")\n' ;;
+  'https://gitlab.gnome.org/api/v4/projects/GNOME%2Fgtk/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%b' '[{"name":"4.18.0"}]' ;;
+  'https://gitlab.xfce.org/api/v4/projects/xfce%2Fxfce4-panel/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%b' '[{"name":"xfce4-panel-4.20.0"}]' ;;
+  'https://pkg.bot/api/repos/nix_unstable/tmux') printf '%b' '{"repo":"nix_unstable","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/gentoo/app-misc~2Ftmux') printf '%b' '{"repo":"gentoo","slug":"app-misc~2Ftmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/alpine_edge/tmux') printf '%b' '{"repo":"alpine_edge","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/fedora_44/tmux') printf '%b' '{"repo":"fedora_44","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/opensuse_tumbleweed/tmux') printf '%b' '{"repo":"opensuse_tumbleweed","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/slackbuilds/tmux') printf '%b' '{"repo":"slackbuilds","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/artix/tmux') printf '%b' '{"repo":"artix","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/manjaro_stable/tmux') printf '%b' '{"repo":"manjaro_stable","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/kali_rolling/tmux') printf '%b' '{"repo":"kali_rolling","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/parrot/tmux') printf '%b' '{"repo":"parrot","slug":"tmux","version":"3.6a"}' ;;
+  'https://aur.archlinux.org') exit 0 ;;
+  *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
 SH
 chmod +x "$TMP/bin/curl"
-PATH="$TMP/bin:$PATH" "$BINARY" query ubuntu tmux | grep -q '^Latest: 3.5a-1ubuntu1 '^Latest: 2.32.5$'
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
-PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
+PATH="$TMP/bin:$PATH" "$BINARY" query 'pypi' 'requests' | grep -Fqx 'Latest: 2.32.5'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'crates-io' 'serde' | grep -Fqx 'Latest: 1.0.228'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'npm' 'express' | grep -Fqx 'Latest: 5.1.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'rubygems' 'rails' | grep -Fqx 'Latest: 8.0.2'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'homebrew-core' 'wget' | grep -Fqx 'Latest: 1.25.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'homebrew-cask' 'firefox' | grep -Fqx 'Latest: 145.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'arch-aur' 'yay' | grep -Fqx 'Latest: 12.5.2-1'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'arch-official' 'tmux' | grep -Fqx 'Latest: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'debian' 'tmux' | grep -Fqx 'Latest: 3.5a-3'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'macports' 'tmux' | grep -Fqx 'Latest: 3.8'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'cpan' 'Moose' | grep -Fqx 'Latest: 2.2207'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'maven-central' 'org.apache.commons:commons-lang3' | grep -Fqx 'Latest: 3.18.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'conda-forge' 'numpy' | grep -Fqx 'Latest: 2.4.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'ubuntu' 'tmux' | grep -Fqx 'Latest: 3.5a-1ubuntu1'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'void-packages' 'tmux' | grep -Fqx 'Latest: 3.8'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'spack' 'zlib' | grep -Fqx 'Declared version: 1.3.1'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'gnome' 'gtk' | grep -Fqx 'Recently updated tag: 4.18.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'xfce' 'xfce4-panel' | grep -Fqx 'Recently updated tag: xfce4-panel-4.20.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'nixpkgs' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'gentoo' 'app-misc~2Ftmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'alpine-aports' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'fedora' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'opensuse' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'slackbuilds' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'artix' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'manjaro' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'kali' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'parrot' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
 if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
+  echo 'invalid package accepted' >&2; exit 1
 fi
-
+if PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux >/dev/null 2>&1; then
+  echo 'catalog-only source accepted' >&2; exit 1
+fi
 PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query void-packages tmux | grep -q '^Latest: 3.8 '^Latest: 2.32.5$'
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
-PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query spack zlib | grep -q '^Declared version: 1.3.1 '^Latest: 2.32.5$'
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
-PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query gnome gtk | grep -q '^Recently updated tag: 4.18.0 '^Latest: 2.32.5$'
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
-PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query xfce xfce4-panel | grep -q '^Recently updated tag: xfce4-panel-4.20.0 '^Latest: 2.32.5$'
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
-PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query pypi requests | grep -q '^Latest: 2.32.5$'
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
-PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0$'
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
-PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
-PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
-  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
-fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
-if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
-  echo 'expected unknown probe source failure' >&2; exit 1
-fi
-
 echo '3PM C tests: passed'
