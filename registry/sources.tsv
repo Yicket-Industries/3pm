@@ -1,5 +1,4 @@
 # 3PM source catalog: id	platform	kind	https_url	metadata_format	state	live?
-# live? = yes only if an HTTPS package metadata query adapter is implemented.
 arch-official	linux	distro	https://gitlab.archlinux.org/archlinux/packaging/packages	arch-pkgbuild	catalog	no
 arch-aur	linux	community	https://aur.archlinux.org	arch-pkgbuild	catalog	no
 nixpkgs	linux	distro	https://github.com/NixOS/nixpkgs	nix-expression	catalog	no
