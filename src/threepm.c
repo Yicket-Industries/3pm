@@ -263,7 +263,14 @@ static void help(void) {
 }
 int main(int argc,char **argv) {
   const char *directory=getenv("THREEPM_RECIPES");
-  if(!directory||!*directory)directory="./examples";
+  if(!directory||!*directory){
+    directory="./examples";
+#ifdef THREEPM_DEFAULT_RECIPES
+    struct stat default_recipes_stat;
+    if(stat(directory,&default_recipes_stat)!=0 || !S_ISDIR(default_recipes_stat.st_mode))
+      directory=THREEPM_DEFAULT_RECIPES;
+#endif
+  }
   const char *sources_path=NULL;
   const char *prefix=NULL;
   int yes=0;

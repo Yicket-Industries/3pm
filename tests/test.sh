@@ -304,6 +304,7 @@ grep -q 'THREEPM_DEFAULT_SOURCES' Makefile
 make -s install DESTDIR="$TMP/stage"
 test -x "$TMP/stage/usr/bin/3pm"
 test -f "$TMP/stage/usr/share/3pm/sources.tsv"
+test -f "$TMP/stage/usr/share/3pm/recipes/tmux.toml"
 "$TMP/stage/usr/bin/3pm" --sources "$TMP/stage/usr/share/3pm/sources.tsv" repos --validate | grep -q '50 total'
 make -s uninstall DESTDIR="$TMP/stage"
 test ! -e "$TMP/stage/usr/bin/3pm"
