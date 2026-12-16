@@ -277,7 +277,7 @@ int main(int argc,char **argv) {
     return threepm_registry_command(sources_path,cmd,argc-pos,argv+pos);
   if(!strcmp(cmd,"query")){
     if(argc-pos!=2){fputs("Usage: 3pm query SOURCE PACKAGE\n",stderr);return 2;}
-    return threepm_remote_query(argv[pos],argv[pos+1]);
+    return threepm_remote_query(sources_path,argv[pos],argv[pos+1]);
   }
   if(load_catalog(directory)<0){fprintf(stderr,"3pm: %s\n",error_message);return 1;}
   qsort(packages,(size_t)package_count,sizeof(Package),compare_packages);
