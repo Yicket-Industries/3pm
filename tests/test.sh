@@ -89,4 +89,46 @@ if "$BINARY" --sources "$TMP/duplicate.tsv" repos --validate >/dev/null 2>&1; th
   echo 'expected duplicate source failure' >&2; exit 1
 fi
 
+
+# Network adapter tests use a deterministic fake curl; CI never needs live internet.
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/curl" <<'SH'
+#!/bin/sh
+for url do :; done
+case "$url" in
+  https://pypi.org/pypi/requests/json)
+    printf '{"info":{"name":"requests","version":"2.32.5"},"releases":{"version":"wrong"}}\n' ;;
+  https://crates.io/api/v1/crates/serde)
+    printf '{"crate":{"id":"serde","newest_version":"1.0.228"}}\n' ;;
+  https://registry.npmjs.org/express/latest)
+    printf '{"name":"express","version":"5.1.0"}\n' ;;
+  https://rubygems.org/api/v1/gems/rails.json)
+    printf '{"name":"rails","version":"8.0.2"}\n' ;;
+  https://formulae.brew.sh/api/formula/wget.json)
+    printf '{"versions":{"stable":"1.25.0"},"name":"wget"}\n' ;;
+  https://formulae.brew.sh/api/cask/firefox.json)
+    printf '{"token":"firefox","version":"145.0"}\n' ;;
+  *) echo "Unexpected mock URL: $url" >&2; exit 22 ;;
+esac
+SH
+chmod +x "$TMP/bin/curl"
+PATH="$TMP/bin:$PATH" "$BINARY" query pypi requests | grep -q '^Latest: 2.32.5
+
+PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228
+
+PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0
+
+PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2
+
+PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0
+
+PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0
+
+if PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur tmux >/dev/null 2>&1; then
+  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
+fi
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
 echo '3PM C tests: passed'
