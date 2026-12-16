@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eux
+set -eu
 cd "$(dirname "$0")/.."
 BINARY="$(pwd)/3pm"
 ROOT="$(pwd)/examples"
@@ -25,7 +25,7 @@ cp examples/tmux.toml "$TMP/tmux.toml"
 cp examples/libevent.toml "$TMP/libevent.toml"
 cp examples/make.toml "$TMP/make.toml"
 cp examples/ncurses.toml "$TMP/ncurses.toml"
-sed 's/^sha256 = "0\{64\}"/sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"/' "$ROOT/tmux.toml" > "$TMP/tmux.toml"
+sed 's/^sha256 = "[^"]*"/sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"/' "$ROOT/tmux.toml" > "$TMP/tmux.toml"
 "$BINARY" --recipes "$TMP" verify tmux "$TMP/abc" | grep -q 'verified'
 printf abcd > "$TMP/abc"
 if "$BINARY" --recipes "$TMP" verify tmux "$TMP/abc" > /dev/null 2>&1; then
