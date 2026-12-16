@@ -117,6 +117,8 @@ case "$url" in
     printf '{"version":2,"results":[{"pkgname":"tmux","pkgver":"3.6a","pkgrel":"1"}]}\n' ;;
   https://sources.debian.org/api/src/tmux/)
     printf '{"package":"tmux","versions":[{"version":"3.5a-3"},{"version":"3.4-1"}]}\n' ;;
+  https://api.anaconda.org/package/conda-forge/numpy)
+    printf '{"name":"numpy","latest_version":"2.4.0"}\n' ;;
   https://ports.macports.org/api/v1/ports/tmux/)
     printf '{"name":"tmux","version":"3.8"}\n' ;;
   https://fastapi.metacpan.org/v1/release/Moose)
@@ -138,6 +140,23 @@ PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 
 PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
 PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
 PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
+PATH="$TMP/bin:$PATH" "$BINARY" query conda-forge numpy | grep -q '^Latest: 2.4.0 '^Latest: 3.8$'
+PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
+PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
+if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
+  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
+fi
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
+if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
+  echo 'expected unknown probe source failure' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
 PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8$'
 PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207$'
 PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0$'
