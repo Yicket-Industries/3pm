@@ -117,16 +117,16 @@ case "$url" in
   'https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages/zlib/package.py') printf '%b' 'class Zlib(Package):\n    version("develop", branch="main")\n    version("1.3.1", sha256="abcd")\n' ;;
   'https://gitlab.gnome.org/api/v4/projects/GNOME%2Fgtk/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%b' '[{"name":"4.18.0"}]' ;;
   'https://gitlab.xfce.org/api/v4/projects/xfce%2Fxfce4-panel/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%b' '[{"name":"xfce4-panel-4.20.0"}]' ;;
-  'https://pkg.bot/api/repos/nix_unstable/tmux') printf '%b' '{"repo":"nix_unstable","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/gentoo/app-misc~2Ftmux') printf '%b' '{"repo":"gentoo","slug":"app-misc~2Ftmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/alpine_edge/tmux') printf '%b' '{"repo":"alpine_edge","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/fedora_44/tmux') printf '%b' '{"repo":"fedora_44","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/opensuse_tumbleweed/tmux') printf '%b' '{"repo":"opensuse_tumbleweed","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/slackbuilds/tmux') printf '%b' '{"repo":"slackbuilds","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/artix/tmux') printf '%b' '{"repo":"artix","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/manjaro_stable/tmux') printf '%b' '{"repo":"manjaro_stable","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/kali_rolling/tmux') printf '%b' '{"repo":"kali_rolling","slug":"tmux","version":"3.6a"}' ;;
-  'https://pkg.bot/api/repos/parrot/tmux') printf '%b' '{"repo":"parrot","slug":"tmux","version":"3.6a"}' ;;
+  'https://pkg.bot/api/repos/nix_unstable/packages?name=tmux') printf '%b' '{"data":[{"repo":"nix_unstable","slug":"tmuxp","version":"9999"},{"repo":"nix_unstable","slug":"tmux","version":"3.6a"},{"repo":"not_nix_unstable","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/gentoo/packages?name=app-misc~2Ftmux') printf '%b' '{"data":[{"repo":"gentoo","slug":"app-misc~2Ftmuxp","version":"9999"},{"repo":"gentoo","slug":"app-misc~2Ftmux","version":"3.6a"},{"repo":"not_gentoo","slug":"app-misc~2Ftmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/alpine_edge/packages?name=tmux') printf '%b' '{"data":[{"repo":"alpine_edge","slug":"tmuxp","version":"9999"},{"repo":"alpine_edge","slug":"tmux","version":"3.6a"},{"repo":"not_alpine_edge","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/fedora_44/packages?name=tmux') printf '%b' '{"data":[{"repo":"fedora_44","slug":"tmuxp","version":"9999"},{"repo":"fedora_44","slug":"tmux","version":"3.6a"},{"repo":"not_fedora_44","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/opensuse_tumbleweed/packages?name=tmux') printf '%b' '{"data":[{"repo":"opensuse_tumbleweed","slug":"tmuxp","version":"9999"},{"repo":"opensuse_tumbleweed","slug":"tmux","version":"3.6a"},{"repo":"not_opensuse_tumbleweed","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/slackbuilds/packages?name=tmux') printf '%b' '{"data":[{"repo":"slackbuilds","slug":"tmuxp","version":"9999"},{"repo":"slackbuilds","slug":"tmux","version":"3.6a"},{"repo":"not_slackbuilds","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/artix/packages?name=tmux') printf '%b' '{"data":[{"repo":"artix","slug":"tmuxp","version":"9999"},{"repo":"artix","slug":"tmux","version":"3.6a"},{"repo":"not_artix","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/manjaro_stable/packages?name=tmux') printf '%b' '{"data":[{"repo":"manjaro_stable","slug":"tmuxp","version":"9999"},{"repo":"manjaro_stable","slug":"tmux","version":"3.8-1"},{"repo":"not_manjaro_stable","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/kali_rolling/packages?name=tmux') printf '%b' '{"data":[{"repo":"kali_rolling","slug":"tmuxp","version":"9999"},{"repo":"kali_rolling","slug":"tmux","version":"3.6a"},{"repo":"not_kali_rolling","slug":"tmux","version":"8888"}]}' ;;
+  'https://pkg.bot/api/repos/parrot/packages?name=tmux') printf '%b' '{"data":[{"repo":"parrot","slug":"tmuxp","version":"9999"},{"repo":"parrot","slug":"tmux","version":"3.6a"},{"repo":"not_parrot","slug":"tmux","version":"8888"}]}' ;;
   'https://invent.kde.org/api/v4/projects/plasma%2Fplasma-desktop/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%s' '[{"name":"6.6.2"}]' ;;
   'https://www.kernel.org/releases.json') printf '%s' '{"releases":[{"moniker":"mainline","version":"7.4-rc7"},{"moniker":"stable","version":"7.3.9"},{"moniker":"longterm","version":"6.18.68"}],"latest_stable":{"version":"7.3.9"}}' ;;
   'https://repology.org/api/v1/project/tmux') printf '%s' '[{"repo":"crux_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"guix_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"chimera_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"kiss_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"exherbo_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"solus_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"mageia_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"openmandriva_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"openwrt_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"pkgsrc_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"}]' ;;
@@ -134,6 +134,7 @@ case "$url" in
   'https://ftp.gnu.org/gnu/make/') printf '%s' '<a href="make-4.4.1.tar.gz">make-4.4.1.tar.gz</a>' ;;
   'https://dist.pkgx.dev/gnu.org/wget/versions.txt') printf '1.21.0\n1.22.0\n' ;;
   'https://api.flakehub.com/f/DeterminateSystems/flake-checker/releases') printf '%s' '[{"version":"0.2.15"},{"version":"0.2.14"}]' ;;
+  'https://pkg.bot/api/repos/manjaro_stable/packages?name=missing') printf '%s' '{"data":[{"repo":"manjaro_stable","slug":"missing-extra","version":"100"}]}' ;;
   'https://aur.archlinux.org') exit 0 ;;
   *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
@@ -164,7 +165,7 @@ PATH="$TMP/bin:$PATH" "$BINARY" query 'fedora' 'tmux' | grep -Fqx 'Indexed versi
 PATH="$TMP/bin:$PATH" "$BINARY" query 'opensuse' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
 PATH="$TMP/bin:$PATH" "$BINARY" query 'slackbuilds' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
 PATH="$TMP/bin:$PATH" "$BINARY" query 'artix' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
-PATH="$TMP/bin:$PATH" "$BINARY" query 'manjaro' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query 'manjaro' 'tmux' | grep -Fqx 'Indexed version: 3.8-1'
 PATH="$TMP/bin:$PATH" "$BINARY" query 'kali' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
 PATH="$TMP/bin:$PATH" "$BINARY" query 'parrot' 'tmux' | grep -Fqx 'Indexed version: 3.6a'
 if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
@@ -215,4 +216,9 @@ PATH="$TMP/bin:$PATH" "$BINARY" query gnu-ftp make | grep -Fqx 'Listed archive: 
 PATH="$TMP/bin:$PATH" "$BINARY" query pkgx-pantry gnu.org~wget | grep -Fqx 'Listed version: 1.22.0'
 PATH="$TMP/bin:$PATH" "$BINARY" query flakehub DeterminateSystems~flake-checker | grep -Fqx 'Listed release: 0.2.15'
 if PATH="$TMP/bin:$PATH" "$BINARY" query flakehub '../evil' >/dev/null 2>&1; then echo 'invalid flake accepted' >&2; exit 1; fi
+# Search results may contain partial matches, but must never resolve them.
+if PATH="$TMP/bin:$PATH" "$BINARY" query manjaro missing > "$TMP/pkg-bot-missing.out" 2>&1; then
+  echo 'pkg.bot partial match incorrectly accepted' >&2; exit 1
+fi
+grep -q 'exact package' "$TMP/pkg-bot-missing.out"
 echo '3PM C tests: passed'
