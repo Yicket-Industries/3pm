@@ -34,10 +34,33 @@ static int valid(const char *s){
        (*p>='0'&&*p<='9')||*p=='.'||*p=='-'||*p=='_'||*p=='+'))return 0;
  return 1;
 }
+static const char *active_prefix;
+static void configure_build_environment(void){
+ if(!active_prefix)return;
+ char val[8192];
+ const char *old=getenv("PATH");
+ snprintf(val,sizeof(val),"%s/bin:%s",active_prefix,old?old:"/usr/bin:/bin");
+ setenv("PATH",val,1);
+ old=getenv("PKG_CONFIG_PATH");
+ snprintf(val,sizeof(val),"%s/lib/pkgconfig:%s/lib64/pkgconfig:%s/share/pkgconfig%s%s",
+   active_prefix,active_prefix,active_prefix,old?":":"",old?old:"");
+ setenv("PKG_CONFIG_PATH",val,1);
+ old=getenv("CPPFLAGS");
+ snprintf(val,sizeof(val),"-I%s/include%s%s",active_prefix,old?" ":"",old?old:"");
+ setenv("CPPFLAGS",val,1);
+ old=getenv("LDFLAGS");
+ snprintf(val,sizeof(val),"-L%s/lib -L%s/lib64%s%s",
+   active_prefix,active_prefix,old?" ":"",old?old:"");
+ setenv("LDFLAGS",val,1);
+ old=getenv("CMAKE_PREFIX_PATH");
+ snprintf(val,sizeof(val),"%s%s%s",active_prefix,old?":":"",old?old:"");
+ setenv("CMAKE_PREFIX_PATH",val,1);
+}
 static int run(const char *cwd,const char *program,char *const args[]){
  pid_t pid=fork();if(pid<0)return fail("fork failed");
  if(pid==0){
   if(cwd&&chdir(cwd)<0){perror("3pm chdir");_exit(126);}
+  if(cwd)configure_build_environment();
   execvp(program,args);perror(program);_exit(127);
  }
  int status=0;pid_t w;
@@ -179,7 +202,11 @@ int threepm_execute(const InstallItem *items,size_t count,const char *prefix,int
  for(size_t i=0;i<count;i++){
   char file[MAXPATH];
   if(download(items+i,cache,file))return 1;
-  if(!fetch_only&&build(items+i,file,work,prefix))return 1;
+  if(!fetch_only){
+   active_prefix=prefix;
+   if(build(items+i,file,work,prefix))return 1;
+   active_prefix=NULL;
+  }
  }
  fprintf(stderr,"[3PM] COMPLETE     %zu packages\n",count);
  return 0;
