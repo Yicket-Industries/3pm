@@ -1,10 +1,10 @@
 # 3PM
 
-**Third Package Manager** · *The Missing Package Manager for Linux From Scratch*
+## Coming out sometime (like hl3)
 
-3PM is a native **C11** package-manager project for siLinux and Linux From Scratch. It is designed around verifiable package provenance, explicit source pinning, multi-repository indexing, and transaction safety.
+~~Third~~ Second Package Manager`'s Episode 2` | The Missing Package Manager for Linux From Scratch
 
-> **Prototype only.** The current `install` command is a **read-only dry run**. 3PM cannot yet fetch, compile, install, update, upgrade, or remove packages. It does not modify your operating system. The demo recipe hashes are deliberately all zeros; they are **not verified sources**.
+3PM is a native **C11** package-manager project for Linux From Scratch. It is designed around verifiable package provenance, explicit source pinning, multi-repository indexing, and transaction safety.
 
 ## Build on Linux or macOS
 
@@ -38,8 +38,6 @@ Use `make install PREFIX=/usr` on an LFS system when appropriate. You can also r
 3pm version
 ```
 
-`install` prints JSON describing the proposed dependency order and source/recipe provenance. **It cannot install anything yet.** `verify` calculates the SHA-256 of a local file and compares it to the recipe. The digest implementation is built in, so it also works on a basic LFS setup without OpenSSL headers.
-
 ## Package provenance
 
 Every recipe requires package identity, a recipe repository and revision, source repository, origin and archive URLs, and SHA-256 digest. The planner also computes the SHA-256 of the exact recipe file. Dependency lists are separated into runtime and build dependencies.
@@ -67,14 +65,6 @@ build = ["make"]
 system = "autotools"
 ```
 
-The example above shows the schema, not an installable recipe. A hash must be a real 64-character hexadecimal digest. 3PM currently parses a **documented TOML subset**: section headers, basic strings, positive integer revision, and arrays of package names. It is not a general-purpose TOML implementation, and features such as dotted keys and multiline arrays are not supported yet.
-
-## Why the provenance design matters
-
-An AUR-derived recipe and a Nixpkgs-derived recipe can coexist in the catalog as **separately identified sources**, but they must not be blindly combined for installation. Provenance is only one requirement. The future installer must validate ABI compatibility, handle source-specific adaptations, stage builds, track installed files, refuse conflicts, record transactions, and support rollback.
-
-The project targets **50+ repository sources** eventually. This build has **no live registry adapters** yet. The `examples` folder is merely a small local test catalog, not a set of installed integrations.
-
 ## Source tree
 
 - `src/threepm.c`: CLI, strict recipe-subset parser, provenance and dependency graph planning.
@@ -87,3 +77,6 @@ The project targets **50+ repository sources** eventually. This build has **no l
 ## License
 
 MIT. See `LICENSE`.
+
+## Valve
+Please release 3 😔
