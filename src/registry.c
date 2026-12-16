@@ -64,7 +64,7 @@ static int load_sources(const char *path) {
         !valid_token(s->id) || !valid_token(s->kind) ||
         !valid_token(s->format) || !valid_url(s->url) ||
         (strcmp(s->platform,"linux") && strcmp(s->platform,"macos")) ||
-        strcmp(s->state,"catalog")) {
+        (strcmp(s->state,"catalog") && strcmp(s->state,"metadata"))) {
       fprintf(stderr,"3pm: invalid source registry entry on line %lu\n",line_no);
       result=-1;break;
     }
@@ -94,7 +94,7 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
     if (argc!=1) {fputs("Usage: 3pm repo SOURCE_ID\n",stderr);return 2;}
     for (size_t i=0;i<source_count;i++)if(!strcmp(sources[i].id,argv[0])) {
       const Source *s=&sources[i];
-      printf("ID: %s\nPlatform: %s\nKind: %s\nURL: %s\nMetadata format: %s\nIntegration: %s (not live)\n",
+      printf("ID: %s\nPlatform: %s\nKind: %s\nURL: %s\nMetadata format: %s\nIntegration: %s\n",
              s->id,s->platform,s->kind,s->url,s->format,s->state);
       return 0;
     }
@@ -103,13 +103,14 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
   if (argc>1 || (argc==1 && strcmp(argv[0],"linux") && strcmp(argv[0],"macos") && strcmp(argv[0],"--validate"))) {
     fputs("Usage: 3pm repos [linux|macos|--validate]\n",stderr);return 2;
   }
-  size_t linux_count=0,mac_count=0;
+  size_t linux_count=0,mac_count=0,metadata_count=0;
   for (size_t i=0;i<source_count;i++) {
     if (!strcmp(sources[i].platform,"linux"))linux_count++;else mac_count++;
+    if (!strcmp(sources[i].state,"metadata"))metadata_count++;
   }
   if (argc==1 && !strcmp(argv[0],"--validate")) {
-    printf("Source catalog valid: %zu total (%zu linux, %zu macos); live adapters: 0\n",
-      source_count,linux_count,mac_count);
+    printf("Source catalog valid: %zu total (%zu linux, %zu macos); live metadata adapters: %zu\n",
+      source_count,linux_count,mac_count,metadata_count);
     return 0;
   }
   const char *filter=argc?argv[0]:NULL;size_t shown=0;
@@ -119,7 +120,7 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
     printf("%-20s %-5s %-17s %s\n",s->id,s->platform,s->format,s->url);
     shown++;
   }
-  printf("Catalog: %zu shown, %zu total (%zu linux, %zu macos). Live adapters: 0.\n",
-    shown,source_count,linux_count,mac_count);
+  printf("Catalog: %zu shown, %zu total (%zu linux, %zu macos). Live metadata adapters: %zu.\n",
+    shown,source_count,linux_count,mac_count,metadata_count);
   return 0;
 }
