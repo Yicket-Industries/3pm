@@ -255,6 +255,7 @@ static void help(void) {
   puts("  verify NAME FILE     Verify source archive SHA-256");
   puts("  repos [linux|macos|--validate] List and validate 50 registered sources");
   puts("  repo SOURCE_ID       Show source provenance and adapter status");
+  puts("  probe SOURCE_ID|all  Check HTTPS reachability (not adapter status)");
   puts("  query SOURCE PACKAGE Query live upstream package metadata over HTTPS");
   puts("  version              Print build version");
   puts("No package downloads, builds, installation, or system modifications.");
@@ -273,7 +274,7 @@ int main(int argc,char **argv) {
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
   const char *cmd=argv[pos++];
   if(!strcmp(cmd,"version")){puts("3pm 0.1.0-c");return 0;}
-  if(!strcmp(cmd,"repos") || !strcmp(cmd,"repo"))
+  if(!strcmp(cmd,"repos") || !strcmp(cmd,"repo") || !strcmp(cmd,"probe"))
     return threepm_registry_command(sources_path,cmd,argc-pos,argv+pos);
   if(!strcmp(cmd,"query")){
     if(argc-pos!=2){fputs("Usage: 3pm query SOURCE PACKAGE\n",stderr);return 2;}
