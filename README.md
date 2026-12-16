@@ -2,7 +2,7 @@
 
 ## Coming out sometime (like hl3)
 
-~~Third~~ Second Package Manager`'s Episode 2` | The Missing Package Manager for Linux From Scratch
+The Missing Package Manager for Linux From Scratch | The **Not** Missing Package Manager for macOS
 
 3PM is a native **C11** package-manager project for Linux From Scratch. It is designed around verifiable package provenance, explicit source pinning, multi-repository indexing, and transaction safety.
 
