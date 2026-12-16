@@ -1,6 +1,6 @@
 # 3PM
 
-Current development version: **0.3.0.0.development**. See [the five-part versioning rules](docs/VERSIONING.md).
+Current development version: **0.4.0.0.development**. See [the five-part versioning rules](docs/VERSIONING.md).
 
 ## Coming out sometime (like hl3)
 
