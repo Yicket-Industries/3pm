@@ -29,7 +29,10 @@ static const Adapter adapters[]={
  {"maven-central","https://search.maven.org/solrsearch/select?q=","","response.docs[]","latestVersion"},
  {"conda-forge","https://api.anaconda.org/package/conda-forge/","",NULL,"latest_version"},
  {"ubuntu","https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedSources&source_name=","&exact_match=true","entries[]","source_package_version"},
- {"void-packages","https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs/","/template",NULL,NULL}
+ {"void-packages","https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs/","/template",NULL,NULL},
+ {"spack","https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages/","/package.py",NULL,NULL},
+ {"gnome","https://gitlab.gnome.org/api/v4/projects/GNOME%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
+ {"xfce","https://gitlab.xfce.org/api/v4/projects/xfce%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"}
 };
 static int valid_package(const char *name) {
  size_t n=strlen(name);
@@ -183,6 +186,34 @@ static int extract_shell_version(const char *data,const char *key,char *out,size
  }
  return -1;
 }
+/* Parse a declared numeric release from Spack recipes, without importing Python.
+   Spack usually lists preferred releases first, but this is not an ordering guarantee. */
+static int extract_spack_version(const char *data,char *out,size_t cap){
+ for(const char *p=data;*p;){
+   const char *e=strchr(p,'\n');if(!e)e=p+strlen(p);
+   const char *s=p;
+   while(s<e && (*s==' '||*s=='\t'))s++;
+   if(e-s>=10 && !strncmp(s,"version(",8)){
+     s+=8;while(s<e && (*s==' '||*s=='\t'))s++;
+     if(s<e && (*s=='"' || *s=='\'')){
+       char q=*s++;
+       const char *start=s;
+       while(s<e && *s!=q)s++;
+       size_t n=(size_t)(s-start);
+       if(s<e && n && n<cap && isdigit((unsigned char)*start)){
+         int valid=1;
+         for(size_t j=0;j<n;j++){
+           unsigned char ch=(unsigned char)start[j];
+           if(!(isalnum(ch)||ch=='.'||ch=='_'||ch=='+'||ch=='-')){valid=0;break;}
+         }
+         if(valid){memcpy(out,start,n);out[n]=0;return 0;}
+       }
+     }
+   }
+   p=*e?e+1:e;
+ }
+ return -1;
+}
 int threepm_remote_query(const char *registry_path,const char *source,const char *package){
  int supported=threepm_registry_supports_metadata(registry_path,source);
  if(supported<0)return 1;
@@ -222,10 +253,15 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  if(fetch_https(url,&data)<0)return 1;
  const char *obj=data;
  if(a->container)obj=lookup_container(obj,a->container);
+ const int gitlab_tags=(!strcmp(source,"gnome") || !strcmp(source,"xfce"));
+ if(gitlab_tags)obj=first_array_object(data);
  const char *field=(obj && a->field)?member(obj,a->field):NULL;
  char version[256];
- int ok=!strcmp(source,"void-packages") ? extract_shell_version(data,"version",version,sizeof(version))==0 : (field && extract_string(field,version,sizeof(version))==0);
+ int ok;
+ if(!strcmp(source,"void-packages"))ok=extract_shell_version(data,"version",version,sizeof(version))==0;
+ else if(!strcmp(source,"spack"))ok=extract_spack_version(data,version,sizeof(version))==0;
+ else ok=field && extract_string(field,version,sizeof(version))==0;
  if(!ok){fprintf(stderr,"3pm: unable to parse version field from %s\n",url);free(data);return 1;}
- printf("Source: %s\nPackage: %s\nLatest: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,version,url);
+ printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
  free(data);return 0;
 }
