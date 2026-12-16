@@ -4,7 +4,7 @@
 
 The Missing Package Manager for Linux From Scratch | The **Not** Missing Package Manager for macOS
 
-3PM is a native **C11** package-manager project for Linux From Scratch. It is designed around verifiable package provenance, explicit source pinning, multi-repository indexing, and transaction safety.
+3PM is a native **C11** package-manager project for Linux From Scratch, now with an experimental source-build installer. It is designed around verifiable package provenance, explicit source pinning, multi-repository indexing, and transaction safety.
 
 ## Build on Linux or macOS
 
@@ -17,7 +17,7 @@ make
 ./3pm list
 ./3pm search tmux
 ./3pm source tmux
-./3pm install tmux
+./3pm plan tmux
 make test
 ```
 
@@ -212,3 +212,17 @@ GNU Automake provides standard `make`, `make check`, `make install`, `make insta
 3PM now uses GNU **Wget** instead of curl for both metadata queries and repository probes. The HTTPS-only policy is enforced with `--https-only` and normal certificate verification remains active. Wget can use OpenSSL or GnuTLS as its TLS backend; to require an **OpenSSL-backed Wget**, configure with `./configure --with-openssl-wget`. 3PM does not directly link OpenSSL libraries, because Wget performs TLS. On macOS, install GNU Wget (e.g. via Homebrew); on LFS, compile GNU Wget with HTTPS support and a trusted CA bundle. Update generated Autotools files after pulling using `./autogen.sh && ./configure && make`.
 
 GNU Guix's curated source URL follows its upstream migration from Savannah to [Codeberg](https://codeberg.org/guix/guix). The `gnu-guix` package-query adapter remains unchanged; the URL update affects source metadata and HTTPS transport probes. A successful probe indicates transport availability, not package adapter correctness.
+
+## Experimental source build installer
+
+`3pm plan NAME` retains the existing JSON-only dependency plan. `3pm fetch NAME` downloads each source archive using GNU Wget over HTTPS and checks its pinned SHA-256 before accepting it. `3pm install NAME` additionally extracts, compiles, and installs each dependency **in topological order**. The default prefix is `~/.local/3pm`, not `/usr`, and all changes require interactive confirmation unless `--yes` is supplied explicitly for scripting.
+
+```sh
+./3pm plan tmux
+./3pm fetch tmux
+./3pm install tmux
+./3pm --prefix /opt/3pm install tmux
+./3pm --yes --prefix /tmp/3pm-sandbox install your-package
+```
+
+Automatic build systems: Autotools, GNU Make, CMake, Meson, Cargo. Manual recipes are intentionally rejected. Downloads live in `~/.cache/3pm/archives`, and builds in `~/.cache/3pm/build`. Verify recipe hashes before use: **the included example recipes are not yet verified as install-ready.** Builds execute third-party source code and are not sandboxed. There is no transactional rollback, file ownership database, installed-state tracking or conflict resolution yet. Do not use an elevated-privilege prefix with untrusted recipes.

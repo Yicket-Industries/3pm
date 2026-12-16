@@ -1,6 +1,7 @@
 #include "sha256.h"
 #include "registry.h"
 #include "remote.h"
+#include "install.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -246,29 +247,35 @@ static void print_array(const char *key,char values[MAX_DEPENDENCIES][MAX_NAME],
   printf("]%s\n",comma?",":"");
 }
 static void help(void) {
-  puts("3PM - Third Package Manager (C prototype; read-only)");
-  puts("Usage: 3pm [--recipes DIR] <list|search|source|install|verify|version> [args]");
+  puts("3PM | Verified source builds");
+  puts("Usage: 3pm [--recipes DIR] [--prefix DIR] [--yes] <command> [args]");
   puts("  list                 Show locally registered packages");
   puts("  search TEXT          Search package names");
   puts("  source NAME          Show provenance for a package");
-  puts("  install NAME [...]   Print dependency-ordered JSON dry-run plan");
+  puts("  plan NAME [...]      Print dependency-ordered JSON dry-run plan\n  fetch NAME [...]     Download and verify source archives\n  install NAME [...]   Build and install packages in dependency order");
   puts("  verify NAME FILE     Verify source archive SHA-256");
   puts("  repos [linux|macos|--validate] List and validate 50 registered sources");
   puts("  repo SOURCE_ID       Show source provenance and adapter status");
   puts("  probe SOURCE_ID|all  Check HTTPS reachability (not adapter status)");
   puts("  query SOURCE PACKAGE Query live upstream package metadata over HTTPS");
   puts("  version              Print build version");
-  puts("No package downloads, builds, installation, or system modifications.");
+  puts("Default install prefix: ~/.local/3pm; confirm before downloading/building.");
 }
 int main(int argc,char **argv) {
   const char *directory=getenv("THREEPM_RECIPES");
   if(!directory||!*directory)directory="./examples";
   const char *sources_path=NULL;
+  const char *prefix=NULL;
+  int yes=0;
   int pos=1;
-  while(pos<argc && (!strcmp(argv[pos],"--recipes") || !strcmp(argv[pos],"--sources"))){
-    if(pos+1>=argc){fputs("3pm: missing path for option\n",stderr);return 2;}
+  while(pos<argc){
+    if(!strcmp(argv[pos],"--yes")){yes=1;pos++;continue;}
+    if(strcmp(argv[pos],"--recipes")&&strcmp(argv[pos],"--sources")&&
+       strcmp(argv[pos],"--prefix"))break;
+    if(pos+1>=argc){fputs("3pm: missing option value\n",stderr);return 2;}
     if(!strcmp(argv[pos],"--recipes"))directory=argv[pos+1];
-    else sources_path=argv[pos+1];
+    else if(!strcmp(argv[pos],"--sources"))sources_path=argv[pos+1];
+    else prefix=argv[pos+1];
     pos+=2;
   }
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
@@ -307,13 +314,30 @@ int main(int argc,char **argv) {
     printf("%s: %s\nExpected: %s\nActual:   %s\n",packages[i].name,match?"verified":"HASH MISMATCH",packages[i].hash,actual);
     return match?0:1;
   }
-  if(!strcmp(cmd,"install")){
+  if(!strcmp(cmd,"install")||!strcmp(cmd,"plan")||!strcmp(cmd,"fetch")){
     if(pos>=argc){fputs("3pm: install needs one or more package names\n",stderr);return 2;}
     for(int i=pos;i<argc;i++){
       if(!valid_name(argv[i])){fprintf(stderr,"3pm: invalid package name: %s\n",argv[i]);return 2;}
       int index=lookup(argv[i]);
       if(index<0){fprintf(stderr,"3pm: unknown package: %s\n",argv[i]);return 1;}
       if(visit(index)<0){fprintf(stderr,"3pm: %s\n",error_message);return 1;}
+    }
+    if(strcmp(cmd,"plan")){
+      char destination[PATH_SIZE];
+      if(!prefix){
+        const char *home=getenv("HOME");
+        if(!home||home[0]!='/'){fputs("3pm: HOME must be an absolute path\n",stderr);return 2;}
+        if(snprintf(destination,sizeof(destination),"%s/.local/3pm",home)>=(int)sizeof(destination))return 2;
+        prefix=destination;
+      }
+      InstallItem *items=calloc((size_t)ordered_count,sizeof(*items));
+      if(!items){perror("3pm: calloc");return 1;}
+      for(int i=0;i<ordered_count;i++){
+        Package *p=&packages[ordered[i]];
+        items[i]=(InstallItem){p->name,p->version,p->archive,p->hash,p->build_system};
+      }
+      int status=threepm_execute(items,(size_t)ordered_count,prefix,!strcmp(cmd,"fetch"),yes);
+      free(items);return status;
     }
     puts("{\n  \"mode\": \"dry-run\",\n  \"action\": \"install\",\n  \"install_enabled\": false,\n  \"packages\": [");
     for(int i=0;i<ordered_count;i++){

@@ -10,7 +10,7 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 "$BINARY" --recipes "$ROOT" search tmux | grep -q '^tmux 3.6a'
 "$BINARY" --recipes "$ROOT" source tmux | grep -q 'github.com/tmux/tmux'
 "$BINARY" --recipes "$ROOT" version | grep -q '0.1.0-c'
-"$BINARY" --recipes "$ROOT" install tmux > "$TMP/plan.json"
+"$BINARY" --recipes "$ROOT" plan tmux > "$TMP/plan.json"
 grep -q '"install_enabled": false' "$TMP/plan.json"
 grep -q '"source_repository": "github-releases"' "$TMP/plan.json"
 python3 - "$TMP/plan.json" <<'PY'
@@ -34,7 +34,7 @@ fi
 
 mkdir "$TMP/missing"
 cp "$ROOT/tmux.toml" "$TMP/missing/tmux.toml"
-if "$BINARY" --recipes "$TMP/missing" install tmux > /dev/null 2> "$TMP/error"; then
+if "$BINARY" --recipes "$TMP/missing" plan tmux > /dev/null 2> "$TMP/error"; then
   echo 'expected missing dependency failure' >&2; exit 1
 fi
 grep -q 'missing dependency' "$TMP/error"
@@ -45,7 +45,7 @@ cp "$ROOT/libevent.toml" "$TMP/cycle/libevent.toml"
 cp "$ROOT/make.toml" "$TMP/cycle/make.toml"
 cp "$ROOT/ncurses.toml" "$TMP/cycle/ncurses.toml"
 sed 's/runtime = \[\]/runtime = ["tmux"]/' "$ROOT/libevent.toml" > "$TMP/cycle/libevent.toml"
-if "$BINARY" --recipes "$TMP/cycle" install tmux > /dev/null 2> "$TMP/error"; then
+if "$BINARY" --recipes "$TMP/cycle" plan tmux > /dev/null 2> "$TMP/error"; then
   echo 'expected cycle failure' >&2; exit 1
 fi
 grep -q 'dependency cycle' "$TMP/error"
