@@ -4,8 +4,8 @@ CPPFLAGS ?= -D_POSIX_C_SOURCE=200809L
 LDFLAGS ?=
 PREFIX ?= /usr/local
 
-3pm: src/threepm.c src/sha256.c src/sha256.h src/registry.c src/registry.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ src/threepm.c src/sha256.c src/registry.c $(LDFLAGS)
+3pm: src/threepm.c src/sha256.c src/sha256.h src/registry.c src/registry.h src/remote.c src/remote.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ src/threepm.c src/sha256.c src/registry.c src/remote.c $(LDFLAGS)
 
 install: 3pm
 	install -d $(DESTDIR)$(PREFIX)/bin
