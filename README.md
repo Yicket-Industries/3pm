@@ -91,7 +91,7 @@ revision = 1
 repository = "upstream-release"
 origin = "https://github.com/tmux/tmux"
 archive = "https://github.com/tmux/tmux/releases/download/3.6a/tmux-3.6a.tar.gz"
-sha256 = "REPLACE_WITH_VERIFIED_64_HEX_DIGEST"
+sha256 = "b6d8d9c76585db8ef5fa00d4931902fa4b8cbe8166f528f44fc403961a3f3759"
 
 [dependencies]
 runtime = ["libevent", "ncurses"]
@@ -100,15 +100,6 @@ build = ["make"]
 [build]
 system = "autotools"
 ```
-
-## Source tree
-
-- `src/threepm.c`: CLI, strict recipe-subset parser, provenance and dependency graph planning.
-- `src/sha256.c`: standalone SHA-256 implementation for recipe/archive verification.
-- `examples/`: four deliberately unverified sample recipes.
-- `tests/test.sh`: parser, dependency ordering, cycle detection, missing dependencies, hash verification, and CLI tests.
-- `.github/workflows/ci.yml`: Linux and macOS compile/test CI.
-- `docs/ROADMAP.md`: milestones for a safe real package manager.
 
 ## License
 
