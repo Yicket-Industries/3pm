@@ -7,7 +7,7 @@ alpine-aports	linux	distro	https://gitlab.alpinelinux.org/alpine/aports	apkbuild
 void-packages	linux	distro	https://github.com/void-linux/void-packages	xbps-template	catalog	no
 fedora	linux	distro	https://src.fedoraproject.org	rpm-spec	catalog	no
 debian	linux	distro	https://sources.debian.org	debian-source	metadata	live
-ubuntu	linux	distro	https://launchpad.net/ubuntu/+source	debian-source	catalog	no
+ubuntu	linux	distro	https://launchpad.net/ubuntu/+source	debian-source	metadata	live
 opensuse	linux	distro	https://build.opensuse.org	rpm-spec	catalog	no
 slackbuilds	linux	community	https://slackbuilds.org	slackbuild	catalog	no
 crux-ports	linux	distro	https://crux.nu/portdb	crux-pkgfile	catalog	no
