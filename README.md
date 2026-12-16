@@ -67,9 +67,12 @@ Queries use `curl` as an external HTTPS client (no shell evaluation of package n
 ./3pm query rubygems rails
 ./3pm query homebrew-core wget
 ./3pm query homebrew-cask firefox
+./3pm query arch-aur yay
+./3pm query arch-official tmux
+./3pm query debian tmux
 ```
 
-Each query prints the upstream version and precise metadata URL for auditability. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
+Nine sources are now marked `live` (the others remain `no` in the registry). Each query prints the upstream version and precise metadata URL for auditability. For Debian, the result is the first version listed by the Debian Sources API, which may not be the version in your preferred release. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
 
 ## Package provenance
 
