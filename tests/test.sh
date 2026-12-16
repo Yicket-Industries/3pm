@@ -394,6 +394,19 @@ HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reuse.log" 2>&1
 grep -Fq 'reusing compiled worktree' "$TMP/reuse.log"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
+# Reverse-dependency metadata blocks removing a package used by another.
+printf 'demo\n' > "$TMP/prefix/share/3pm/owned/dependent.deps"
+if HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/dependent.log" 2>&1; then
+  echo 'reverse dependency removal was accepted' >&2; exit 1
+fi
+grep -Fq 'depends on demo' "$TMP/dependent.log"
+rm "$TMP/prefix/share/3pm/owned/dependent.deps"
+if [ "$(id -u)" -ne 0 ]; then
+  if "$BINARY" --system installed > "$TMP/system-denied.log" 2>&1; then
+    echo 'unprivileged --system was accepted' >&2; exit 1
+  fi
+  grep -Fq 'requires root' "$TMP/system-denied.log"
+fi
 # A pinned, platform-matched binary should bypass source building entirely.
 os=$(uname -s)
 case "$os" in Linux) os=linux ;; Darwin) os=macos ;; esac
@@ -447,5 +460,69 @@ grep -q 'SHA-256 mismatch' "$TMP/reject.log"
 test ! -e "$TMP/wrong-prefix/bin/demo"
 HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" fetch demo
+
+
+# Linux ELF integration: a shared library installed by 3PM must be loadable
+# without LD_LIBRARY_PATH when an executable links against the prefix.
+if [ "$(uname -s)" = Linux ]; then
+  mkdir -p "$TMP/elf-src/elfcheck-1.0" "$TMP/elf-recipes"
+  cat > "$TMP/elf-src/elfcheck-1.0/libcheck.c" <<'SRC'
+int threepm_check(void) { return 42; }
+SRC
+  cat > "$TMP/elf-src/elfcheck-1.0/main.c" <<'SRC'
+int threepm_check(void);
+int main(void) { return threepm_check()==42 ? 0 : 1; }
+SRC
+  cat > "$TMP/elf-src/elfcheck-1.0/Makefile" <<'MAKE'
+all:
+	$(CC) -fPIC -shared -Wl,-soname,libcheck.so.1 -o libcheck.so.1 libcheck.c
+	$(CC) $(LDFLAGS) -o elfcheck main.c -L. -l:libcheck.so.1
+install:
+	mkdir -p "$(DESTDIR)$(PREFIX)/lib" "$(DESTDIR)$(PREFIX)/bin"
+	cp libcheck.so.1 "$(DESTDIR)$(PREFIX)/lib/"
+	cp elfcheck "$(DESTDIR)$(PREFIX)/bin/"
+MAKE
+  tar -czf "$TMP/elf.tar.gz" -C "$TMP/elf-src" elfcheck-1.0
+  elfhash=$(python3 - "$TMP/elf.tar.gz" <<'PY'
+import hashlib,sys
+print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())
+PY
+)
+  cat > "$TMP/elf-recipes/elfcheck.toml" <<EOF
+[package]
+name = "elfcheck"
+version = "1.0"
+[recipe]
+repository = "3pm-test"
+revision = 1
+[source]
+repository = "3pm-test"
+origin = "https://example.test/elfcheck"
+archive = "https://example.test/elfcheck.tar.gz"
+sha256 = "$elfhash"
+[dependencies]
+runtime = []
+build = []
+[build]
+system = "make"
+EOF
+  cat > "$TMP/bin/wget" <<'SH'
+#!/bin/sh
+previous=; out=
+for arg do
+  if [ "$previous" = '--output-document' ]; then out=$arg; fi
+  previous=$arg
+  url=$arg
+done
+[ "$url" = 'https://example.test/elfcheck.tar.gz' ] || exit 8
+cp "$THREEPM_TEST_ELF" "$out"
+SH
+  chmod +x "$TMP/bin/wget"
+  HOME="$TMP/home" THREEPM_TEST_ELF="$TMP/elf.tar.gz" PATH="$TMP/bin:$PATH" \
+    "$BINARY" --yes --recipes "$TMP/elf-recipes" --prefix "$TMP/elf-prefix" install elfcheck
+  env -u LD_LIBRARY_PATH "$TMP/elf-prefix/bin/elfcheck"
+  HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/elf-prefix" remove elfcheck
+  test ! -e "$TMP/elf-prefix/bin/elfcheck"
+fi
 
 echo '3PM C tests: passed'
