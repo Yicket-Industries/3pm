@@ -171,8 +171,9 @@ PATH="$TMP/bin:$PATH" "$BINARY" query 'parrot' 'tmux' | grep -Fqx 'Indexed versi
 if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
   echo 'invalid package accepted' >&2; exit 1
 fi
-if PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux >/dev/null 2>&1; then
-  echo 'catalog-only source accepted' >&2; exit 1
+# Every registered source is metadata-enabled now; unknown sources must fail.
+if PATH="$TMP/bin:$PATH" "$BINARY" query nonexistent-source tmux >/dev/null 2>&1; then
+  echo 'unregistered source incorrectly accepted' >&2; exit 1
 fi
 PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
 PATH="$TMP/bin:$PATH" "$BINARY" query kde plasma-desktop | grep -Fqx 'Recently updated tag: 6.6.2'
