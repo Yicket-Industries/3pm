@@ -344,7 +344,7 @@ def self_test():
     draft = render({"name":"hello","version":"1.0","source":"gnu-ftp",
                     "origin":"https://ftp.gnu.org/gnu/hello/",
                     "archive":"https://ftp.gnu.org/gnu/hello/hello-1.0.tar.gz",
-                    "sha256":"a"*64}, info, "unresolved")
+                    "sha256":"a"*64}, info, "unresolved dependencies")
     assert 'system = "autotools"' in draft and "unresolved dependencies" in draft
     print("3PM metadata/recipe inspection tests: passed")
 
