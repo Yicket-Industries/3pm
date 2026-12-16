@@ -130,6 +130,10 @@ case "$url" in
   'https://invent.kde.org/api/v4/projects/plasma%2Fplasma-desktop/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%s' '[{"name":"6.6.2"}]' ;;
   'https://www.kernel.org/releases.json') printf '%s' '{"releases":[{"moniker":"mainline","version":"7.4-rc7"},{"moniker":"stable","version":"7.3.9"},{"moniker":"longterm","version":"6.18.68"}],"latest_stable":{"version":"7.3.9"}}' ;;
   'https://repology.org/api/v1/project/tmux') printf '%s' '[{"repo":"crux_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"guix_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"chimera_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"kiss_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"exherbo_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"solus_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"mageia_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"openmandriva_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"openwrt_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"pkgsrc_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"}]' ;;
+  'https://repology.org/api/v1/project/wget') printf '%s' '[{"repo":"cachyos_stable","version":"1.2.3"},{"repo":"endeavouros_stable","version":"1.2.3"},{"repo":"pardus_stable","version":"1.2.3"},{"repo":"rpmfusion_stable","version":"1.2.3"},{"repo":"fink_stable","version":"1.2.3"},{"repo":"rudix_stable","version":"1.2.3"},{"repo":"luarocks_stable","version":"1.2.3"}]' ;;
+  'https://ftp.gnu.org/gnu/make/') printf '%s' '<a href="make-4.4.1.tar.gz">make-4.4.1.tar.gz</a>' ;;
+  'https://dist.pkgx.dev/gnu.org/wget/versions.txt') printf '1.21.0\n1.22.0\n' ;;
+  'https://api.flakehub.com/f/DeterminateSystems/flake-checker/releases') printf '%s' '[{"version":"0.2.15"},{"version":"0.2.14"}]' ;;
   'https://aur.archlinux.org') exit 0 ;;
   *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
@@ -193,4 +197,22 @@ PATH="$TMP/bin:$PATH" "$BINARY" query openwrt tmux | grep -Fqx 'Indexed reposito
 PATH="$TMP/bin:$PATH" "$BINARY" query openwrt tmux | grep -Fqx 'Indexed version: 3.6a'
 PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux | grep -Fqx 'Indexed repository: pkgsrc_rolling'
 PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query cachyos wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query cachyos wget | grep -Fqx 'Indexed repository: cachyos_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query endeavouros wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query endeavouros wget | grep -Fqx 'Indexed repository: endeavouros_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query pardus wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query pardus wget | grep -Fqx 'Indexed repository: pardus_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query rpmfusion wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query rpmfusion wget | grep -Fqx 'Indexed repository: rpmfusion_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query fink wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query fink wget | grep -Fqx 'Indexed repository: fink_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query rudix wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query rudix wget | grep -Fqx 'Indexed repository: rudix_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query luarocks wget | grep -Fqx 'Indexed version: 1.2.3'
+PATH="$TMP/bin:$PATH" "$BINARY" query luarocks wget | grep -Fqx 'Indexed repository: luarocks_stable'
+PATH="$TMP/bin:$PATH" "$BINARY" query gnu-ftp make | grep -Fqx 'Listed archive: 4.4.1'
+PATH="$TMP/bin:$PATH" "$BINARY" query pkgx-pantry gnu.org~wget | grep -Fqx 'Listed version: 1.22.0'
+PATH="$TMP/bin:$PATH" "$BINARY" query flakehub DeterminateSystems~flake-checker | grep -Fqx 'Listed release: 0.2.15'
+if PATH="$TMP/bin:$PATH" "$BINARY" query flakehub '../evil' >/dev/null 2>&1; then echo 'invalid flake accepted' >&2; exit 1; fi
 echo '3PM C tests: passed'
