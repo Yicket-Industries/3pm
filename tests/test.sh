@@ -129,6 +129,7 @@ case "$url" in
   'https://pkg.bot/api/repos/parrot/tmux') printf '%b' '{"repo":"parrot","slug":"tmux","version":"3.6a"}' ;;
   'https://invent.kde.org/api/v4/projects/plasma%2Fplasma-desktop/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%s' '[{"name":"6.6.2"}]' ;;
   'https://www.kernel.org/releases.json') printf '%s' '{"releases":[{"moniker":"mainline","version":"7.4-rc7"},{"moniker":"stable","version":"7.3.9"},{"moniker":"longterm","version":"6.18.68"}],"latest_stable":{"version":"7.3.9"}}' ;;
+  'https://repology.org/api/v1/project/tmux') printf '%s' '[{"repo":"crux_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"guix_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"chimera_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"kiss_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"exherbo_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"solus_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"mageia_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"openmandriva_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"openwrt_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"},{"repo":"pkgsrc_rolling","version":"3.6a"},{"repo":"otherrepo","version":"999.0"}]' ;;
   'https://aur.archlinux.org') exit 0 ;;
   *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
@@ -172,4 +173,24 @@ PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 r
 PATH="$TMP/bin:$PATH" "$BINARY" query kde plasma-desktop | grep -Fqx 'Recently updated tag: 6.6.2'
 PATH="$TMP/bin:$PATH" "$BINARY" query kernel-org stable | grep -Fqx 'Latest: 7.3.9'
 PATH="$TMP/bin:$PATH" "$BINARY" query kernel-org mainline | grep -Fqx 'Latest: 7.4-rc7'
+PATH="$TMP/bin:$PATH" "$BINARY" query crux-ports tmux | grep -Fqx 'Indexed repository: crux_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query crux-ports tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query gnu-guix tmux | grep -Fqx 'Indexed repository: guix_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query gnu-guix tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query chimera-cports tmux | grep -Fqx 'Indexed repository: chimera_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query chimera-cports tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query kiss tmux | grep -Fqx 'Indexed repository: kiss_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query kiss tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query exherbo tmux | grep -Fqx 'Indexed repository: exherbo_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query exherbo tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query solus tmux | grep -Fqx 'Indexed repository: solus_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query solus tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query mageia tmux | grep -Fqx 'Indexed repository: mageia_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query mageia tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query openmandriva tmux | grep -Fqx 'Indexed repository: openmandriva_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query openmandriva tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query openwrt tmux | grep -Fqx 'Indexed repository: openwrt_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query openwrt tmux | grep -Fqx 'Indexed version: 3.6a'
+PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux | grep -Fqx 'Indexed repository: pkgsrc_rolling'
+PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux | grep -Fqx 'Indexed version: 3.6a'
 echo '3PM C tests: passed'
