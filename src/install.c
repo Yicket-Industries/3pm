@@ -254,7 +254,7 @@ static int mark_installed(const InstallItem *p,const char *prefix){
     snprintf(tmp,sizeof(tmp),"%s.tmp",receipt)>=(int)sizeof(tmp))
   return fail("cannot write package receipt");
  hash_text(prefix,key);
- int fd=open(tmp,O_WRONLY|O_CREAT|O_EXCL,0600);
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_TRUNC,0600);
  if(fd<0)return fail("cannot create package receipt");
  FILE *f=fdopen(fd,"w");
  if(!f){close(fd);unlink(tmp);return fail("receipt stream failed");}
@@ -268,11 +268,11 @@ static int install_binary(const InstallItem *p,const char *archive,const char *p
  if(mkdir_p(prefix)<0)return fail("cannot create install prefix");
  fprintf(stderr,"[3PM] BINARY       %s (%s/%s)\n",p->name,p->binary_os,p->binary_arch);
  char *const args[]={"tar","-xzf",(char *)archive,"-C",(char *)prefix,
-  "--no-same-owner","--no-same-permissions",NULL};
+  NULL};
  progress_file=NULL;phase="installing";progress_name=p->name;
  return run(NULL,"tar",args);
 }
-static int build(const InstallItem *p,const char *archive,const char *work,const char *prefix){
+static int build(const InstallItem *p,const char *archive,const char *work,const char *prefix,int recovery){
  char src[MAXPATH],name[300],opt[MAXPATH];
  if(snprintf(name,sizeof(name),"%s-%s",p->name,p->version)>=(int)sizeof(name)||
     path(src,sizeof(src),work,name)<0)return fail("build path too long");
@@ -282,19 +282,34 @@ static int build(const InstallItem *p,const char *archive,const char *work,const
  if(archive_check(archive))return 1;
  fprintf(stderr,"[3PM] EXTRACTING   %s\n",p->name);
  char *const tarargs[]={"tar","--extract","--gzip","--file",(char *)archive,
-  "--directory",src,"--strip-components=1","--no-same-owner",
-  "--no-same-permissions",NULL};
+  "--directory",src,"--strip-components=1",NULL};
  if(run(NULL,"tar",tarargs))return 1;
  fprintf(stderr,"[3PM] BUILDING     %s (%s)\n",p->name,p->build_system);
+ phase="compiling";progress_name=p->name;progress_file=NULL;
  if(!strcmp(p->build_system,"autotools")){
   char configure[MAXPATH];if(path(configure,sizeof(configure),src,"configure")<0)return fail("configure path too long");
   if(access(configure,X_OK)<0)return fail("source archive has no executable configure");
   if(snprintf(opt,sizeof(opt),"--prefix=%s",prefix)>=(int)sizeof(opt))return fail("prefix too long");
-  char *const conf[]={configure,opt,NULL};
+  char *conf[70]={0};int n=0;
+  conf[n++]=configure;conf[n++]=opt;
+  for(int k=0;k<p->configure_arg_count && n<68;k++)
+    conf[n++]=(char *)p->configure_args[k];
+  if(recovery)conf[n++]="--without-cxx";
+  conf[n]=NULL;
   char *const make[]={"make",NULL};
   char *const install[]={"make","install",NULL};
-  if(run(src,configure,conf)||run(src,"make",make))return 1;
+  phase="configuring";progress_name=p->name;progress_file=NULL;
+  int status=run(src,configure,conf);
+  if(!status){phase="compiling";status=run(src,"make",make);}
+  if(status){
+    if(!recovery&&!strcmp(p->name,"ncurses")&&p->configure_arg_count==0){
+      fprintf(stderr,"[3PM] RECOVER      ncurses: retry without optional C++ bindings\n");
+      return build(p,archive,work,prefix,1);
+    }
+    return 1;
+  }
   fprintf(stderr,"[3PM] INSTALLING   %s\n",p->name);
+  phase="installing";
   return run(src,"make",install);
  }
  if(!strcmp(p->build_system,"make")){
@@ -333,7 +348,8 @@ static int build(const InstallItem *p,const char *archive,const char *work,const
  }
  return fail("manual build system cannot be automatically installed");
 }
-int threepm_execute(const InstallItem *items,size_t count,const char *prefix,int fetch_only,int yes){
+int threepm_execute(const InstallItem *items,size_t count,const char *prefix,int fetch_only,int yes,int verbose,int source_only){
+ show_verbose=verbose;
  if(!items||!count||!prefix||prefix[0]!='/')return fail("invalid install plan or absolute prefix");
  if(strlen(prefix)>3000||strchr(prefix,'\n'))return fail("invalid prefix");
  fprintf(stderr,"\n╔══ 3PM / VERIFIED SOURCE BUILDS ══╗\n");
@@ -350,18 +366,30 @@ int threepm_execute(const InstallItem *items,size_t count,const char *prefix,int
  const char *home=getenv("HOME");
  if(!home||home[0]!='/')return fail("HOME must be absolute");
  char cache[MAXPATH],work[MAXPATH];
+ double started=now_seconds();
  if(path(cache,sizeof(cache),home,".cache/3pm/archives")<0||
     path(work,sizeof(work),home,".cache/3pm/build")<0||
     mkdir_p(cache)<0||mkdir_p(work)<0)return fail("cannot create cache/build directories");
+ if(path(logfile,sizeof(logfile),home,".cache/3pm/last-build.log")<0)return fail("log path too long");
  for(size_t i=0;i<count;i++){
+  const InstallItem *p=items+i;
   char file[MAXPATH];
-  if(download(items+i,cache,file))return 1;
+  if(!fetch_only&&installed(p,prefix)){
+   fprintf(stderr,"[3PM] SKIP         %s %s (already installed)\n",p->name,p->version);
+   continue;
+  }
+  int binary=!source_only&&host_matches(p);
+  if(download(p,cache,file,binary))return 1;
   if(!fetch_only){
+   int status;
    active_prefix=prefix;
-   if(build(items+i,file,work,prefix))return 1;
+   if(binary)status=install_binary(p,file,prefix);
+   else status=build(p,file,work,prefix,0);
    active_prefix=NULL;
+   if(status)return status;
+   if(mark_installed(p,prefix))return 1;
   }
  }
- fprintf(stderr,"[3PM] COMPLETE     %zu packages\n",count);
+ fprintf(stderr,"[3PM] COMPLETE     %zu packages in %.1fs\n",count,now_seconds()-started);
  return 0;
 }
