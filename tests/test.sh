@@ -10,12 +10,27 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 "$BINARY" --recipes "$ROOT" search tmux | grep -q '^tmux 3.6a'
 "$BINARY" draft --help >/dev/null 2>&1 && { echo 'draft accepted invalid arguments' >&2; exit 1; } || :
 "$BINARY" --recipes "$ROOT" source tmux | grep -q 'github.com/tmux/tmux'
-"$BINARY" --recipes "$ROOT" version | grep -Eq '^3pm 0\.2\.0\.0\.(main|experimental|development|alpha|nightly|beta|linux-spc|macos-spc|mac-ci|wintest|source)$'
-test "$("$BINARY" version)" = "$("$BINARY" --version)"
-python3 tools/bump-version.py --dry-run atomical | grep -q '^0\.2\.1\.0$'
-python3 tools/bump-version.py --dry-run noncode | grep -q '^0\.2\.0\.1$'
-python3 tools/bump-version.py --dry-run minor | grep -q '^0\.3\.0\.0$'
-python3 tools/bump-version.py --dry-run major | grep -q '^1\.0\.0\.0$'
+# The CLI must match the authoritative configured version and branch.
+numeric_version=$(sed -n 's/^PACKAGE_VERSION = //p' Makefile)
+branch_name=$(sed -n 's/^THREEPM_BRANCH = //p' Makefile)
+test -n "$numeric_version" && test -n "$branch_name"
+test "$("$BINARY" version)" = "3pm $numeric_version.$branch_name"
+test "$("$BINARY" --version)" = "3pm $numeric_version.$branch_name"
+# Test every bump mathematically, rather than hardcoding the next release.
+python3 - "$numeric_version" <<'PY'
+import subprocess, sys
+base = list(map(int, sys.argv[1].split(".")))
+assert len(base) == 4
+for offset, part in enumerate(("major", "minor", "atomical", "noncode")):
+    expected = base[:]
+    expected[offset] += 1
+    expected[offset + 1:] = [0] * (3 - offset)
+    actual = subprocess.check_output(
+        [sys.executable, "tools/bump-version.py", "--dry-run", part],
+        text=True,
+    ).strip()
+    assert actual == ".".join(map(str, expected)), (part, actual, expected)
+PY
 "$BINARY" --recipes "$ROOT" plan tmux > "$TMP/plan.json"
 grep -q '"install_enabled": false' "$TMP/plan.json"
 grep -q '"source_repository": "github-releases"' "$TMP/plan.json"

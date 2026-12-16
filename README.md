@@ -1,6 +1,6 @@
 # 3PM
 
-Current development version: **0.2.0.0.development**. See [the five-part versioning rules](docs/VERSIONING.md).
+Current development version: **0.3.0.0.development**. See [the five-part versioning rules](docs/VERSIONING.md).
 
 ## Coming out sometime (like hl3)
 
@@ -235,7 +235,7 @@ GNU Guix's curated source URL follows its upstream migration from Savannah to [C
 ./3pm --yes --prefix /tmp/3pm-sandbox install your-package
 ```
 
-Automatic build systems: Autotools, GNU Make, CMake, Meson, Cargo. Manual recipes are intentionally rejected. Downloads live in `~/.cache/3pm/archives`, and builds in `~/.cache/3pm/build`. Verify recipe hashes before use: **the included example recipes are not yet verified as install-ready.** Builds execute third-party source code and are not sandboxed. There is no transactional rollback, file ownership database, installed-state tracking or conflict resolution yet. Do not use an elevated-privilege prefix with untrusted recipes.
+Automatic build systems: Autotools, GNU Make, CMake, Meson, Cargo. Manual recipes are intentionally rejected. Downloads live in `~/.cache/3pm/archives`, and builds in `~/.cache/3pm/build`. Verify recipe hashes before use: **the included example recipes are not yet verified as install-ready.** Builds execute third-party source code and are not sandboxed. There is no crash-safe transactional rollback or complete conflict resolution yet. Development now has a per-prefix file ownership manifest and guarded removal, but legacy installations remain untracked. Do not use an elevated-privilege prefix with untrusted recipes.
 
 Installing via `make install` now also installs the bundled recipe examples to `$(datadir)/3pm/recipes` (normally `/usr/share/3pm/recipes`), enabling the packaged executable to locate recipes outside the source checkout. Explicit `--recipes` and `THREEPM_RECIPES` still override this behavior.
 

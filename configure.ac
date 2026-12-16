@@ -1,5 +1,5 @@
 AC_PREREQ([2.69])
-AC_INIT([3PM], [0.2.0.0], [https://github.com/Yicket-Industries/3pm/issues])
+AC_INIT([3PM], [0.3.0.0], [https://github.com/Yicket-Industries/3pm/issues])
 AC_CONFIG_SRCDIR([src/threepm.c])
 AC_CONFIG_AUX_DIR([build-aux])
 AM_INIT_AUTOMAKE([foreign subdir-objects])

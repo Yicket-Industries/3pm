@@ -2,7 +2,7 @@
 
 Format: MAJOR.MINOR.ATOMICAL.NONCODE-CHANGES.BRANCH
 
-Example: 0.2.0.0.development
+Example: 0.3.0.0.development
 
 - MAJOR: breaking interfaces, file formats or compatibility; reset the other numeric fields to zero.
 - MINOR: new backward-compatible capabilities; reset ATOMICAL and NONCODE-CHANGES.
