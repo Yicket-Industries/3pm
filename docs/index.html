@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b12">
+<meta name="description" content="3PM, a source-capable package manager built for Linux From Scratch and macOS.">
+<title>3PM · The Missing Package Manager</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="texture" aria-hidden="true"></div>
+<header class="nav wrap">
+  <a href="#top" class="brand" aria-label="3PM home"><span class="brand-mark">3</span><span>3PM<span class="brand-dot">.</span></span></a>
+  <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#start">Get started</a><a href="#roadmap">Roadmap</a><a href="#branches">Branches</a></nav>
+  <a class="nav-github" href="https://github.com/Yicket-Industries/3pm" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+</header>
+<main id="top">
+<section class="hero wrap">
+<div class="hero-copy">
+<div class="eyebrow"><span class="light"></span> OPEN SOURCE · C11 · GNU AUTOTOOLS</div>
+<h1>Package management.<br><em>Without the nonsense.</em></h1>
+<p class="lead">The Missing Package Manager for Linux From Scratch. The <strong>Not</strong> Missing Package Manager for macOS. Source-first foundations with a hybrid installer in active development.</p>
+<div class="hero-actions"><a class="btn primary" href="#start">Get started <span aria-hidden="true">↗</span></a><a class="btn secondary" href="https://github.com/Yicket-Industries/3pm" target="_blank" rel="noopener noreferrer">Explore the source</a></div>
+<div class="hero-meta"><span><b>50</b> curated upstream sources</span><span><b>2</b> platforms targeted</span><span><b>100%</b> open development</span></div>
+</div>
+<div class="terminal" aria-label="Illustrative 3PM terminal preview">
+<div class="term-title"><div class="term-dots"><i></i><i></i><i></i></div><span>3pm · terminal preview</span><span class="term-tag">DEVELOPMENT</span></div>
+<div class="term-body">
+<div><span class="prompt">$</span> 3pm install tmux</div>
+<div class="term-muted">┌ 3PM / package installation</div>
+<div class="term-muted">│ Resolving dependencies...</div>
+<div class="term-ok">✓ Checking pinned artifacts</div>
+<div class="term-ok">✓ Preparing package plan</div>
+<div class="term-muted">│ Building from verified source</div>
+<div class="progress-line"><span>Downloading</span><span>73%</span></div>
+<div class="bar"><span></span></div>
+<div class="term-muted small">Illustration · actual output varies by build</div>
+<div class="cursor-line"><span class="prompt">$</span> <span class="cursor"></span></div>
+</div>
+</div>
+</section>
+<section class="band" id="features"><div class="wrap">
+<div class="section-label">01 / THE IDEA</div><div class="section-heading"><h2>One tool.<br>More control.</h2><p>Built around transparent recipes, verifiable downloads and a workflow that makes sense on a system you built yourself.</p></div>
+<div class="features">
+<article><div class="feature-icon">⌁</div><h3>Verified sources</h3><p>SHA-256-pinned source archives and a curated registry of upstream package sources.</p></article>
+<article><div class="feature-icon">◇</div><h3>Dependency planning</h3><p>Resolve recipe dependency graphs and inspect the plan before installing anything.</p></article>
+<article><div class="feature-icon">▤</div><h3>Real build systems</h3><p>Autotools, Make, CMake, Meson and Cargo support in the experimental installer.</p></article>
+<article><div class="feature-icon">↻</div><h3>Hybrid direction</h3><p>Verified binary selection, install receipts and quiet progress are being developed and tested.</p></article>
+</div></div></section>
+<section class="wrap section" id="start">
+<div class="section-label">02 / INSTALLATION</div><div class="section-heading"><h2>Build it yourself.</h2><p>For now, build 3PM from its source. This is development software, not a stable package release.</p></div>
+<div class="code-panel"><div class="code-title"><span>Linux / macOS</span><button id="copy" type="button" aria-label="Copy setup commands">Copy commands</button></div><pre><code id="commands">git clone https://github.com/Yicket-Industries/3pm.git
+cd 3pm
+./autogen.sh
+./configure
+make
+./3pm --help</code></pre></div>
+<p class="note">Requires a C compiler, GNU Autoconf, Automake, Make and GNU Wget. To install system-wide, use <code>sudo make install</code> after inspecting the source. Installing packages with 3PM remains experimental.</p>
+<div class="commands"><div><code>3pm repos</code><span>Explore upstream registries</span></div><div><code>3pm plan tmux</code><span>Preview a dependency graph</span></div><div><code>3pm fetch tmux</code><span>Download and verify archives</span></div><div><code>3pm install tmux</code><span>Experimental source installation</span></div></div>
+</section>
+<section class="band" id="roadmap"><div class="wrap">
+<div class="section-label">03 / WHAT'S NEXT</div><div class="section-heading"><h2>Not another<br>pretend release.</h2><p>There is a difference between an experimental feature and something you should trust on your daily machine.</p></div>
+<div class="roadmap"><div class="road-item"><span class="state done">AVAILABLE</span><h3>Recipe parsing and source verification</h3><p>Working foundations with test coverage.</p></div><div class="road-item"><span class="state active">IN DEVELOPMENT</span><h3>Hybrid installation and quiet progress</h3><p>Binary selection, source builds, receipts, error recovery and progress feedback.</p></div><div class="road-item"><span class="state future">PLANNED</span><h3>Transaction safety and wider compatibility</h3><p>File conflict handling, rollback, durable binary repositories and stronger portability guarantees.</p></div></div>
+</div></section>
+<section class="wrap section" id="branches"><div class="section-label">04 / RELEASE CHANNELS</div><div class="section-heading"><h2>Prove it before<br>you ship it.</h2><p>Feature maturity determines promotion. The experimental branch is for ideas, not promises.</p></div>
+<div class="channel-grid"><div><span>01</span><strong>experimental</strong><small>Research / experiments</small></div><div><span>02</span><strong>development</strong><small>Active implementation</small></div><div><span>03</span><strong>alpha</strong><small>Early testing</small></div><div><span>04</span><strong>nightly</strong><small>Confirmed, still immature</small></div><div><span>05</span><strong>beta</strong><small>Stabilization</small></div><div><span>06</span><strong>main</strong><small>Release-ready</small></div></div>
+<p class="note">Special-purpose branches include <code>linux-spc</code>, <code>macos-spc</code>, <code>mac-ci</code> and <code>wintest</code>.</p>
+</section>
+</main>
+<footer><div class="wrap foot"><div class="brand"><span class="brand-mark">3</span><span>3PM<span class="brand-dot">.</span></span></div><p>Built for people who prefer to know what their package manager is doing.</p><div><a href="https://github.com/Yicket-Industries/3pm">Source</a><a href="https://github.com/Yicket-Industries/3pm/issues">Issues</a><a href="https://github.com/Yicket-Industries/3pm/pulls">Contribute</a></div></div></footer>
+<script src="site.js"></script>
+</body></html>

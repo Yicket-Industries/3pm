@@ -1,0 +1,1 @@
+(()=>{const b=document.getElementById("copy"),c=document.getElementById("commands");if(!b||!c)return;b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(c.textContent);b.textContent="Copied";setTimeout(()=>b.textContent="Copy commands",1800)}catch{b.textContent="Select and copy the commands";}})})();
