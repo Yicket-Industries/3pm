@@ -103,7 +103,7 @@ system = "autotools"
 
 ## License
 
-MIT. See `LICENSE`.
+GNU General Public License, version 2 only (**GPL-2.0-only**). See [`LICENSE`](LICENSE).
 
 ## Valve
 Please release 3 😔
