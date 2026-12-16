@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eux
+set -eu
 cd "$(dirname "$0")/.."
 BINARY="$(pwd)/3pm"
 ROOT="$(pwd)/examples"
@@ -128,27 +128,9 @@ PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
 PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
 PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
 
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
-PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3
-if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
-  echo 'invalid package name accepted' >&2; exit 1
-fi
-
-echo '3PM C tests: passed'
-
+PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
+PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
+PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
 if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
   echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
 fi
