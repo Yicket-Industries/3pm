@@ -4,15 +4,17 @@ CPPFLAGS ?= -D_POSIX_C_SOURCE=200809L
 LDFLAGS ?=
 PREFIX ?= /usr/local
 
-3pm: src/threepm.c src/sha256.c src/sha256.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ src/threepm.c src/sha256.c $(LDFLAGS)
+3pm: src/threepm.c src/sha256.c src/sha256.h src/registry.c src/registry.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ src/threepm.c src/sha256.c src/registry.c $(LDFLAGS)
 
 install: 3pm
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 755 3pm $(DESTDIR)$(PREFIX)/bin/3pm
+	install -d $(DESTDIR)$(PREFIX)/share/3pm
+	install -m 644 registry/sources.tsv $(DESTDIR)$(PREFIX)/share/3pm/sources.tsv
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/3pm
+	rm -f $(DESTDIR)$(PREFIX)/bin/3pm $(DESTDIR)$(PREFIX)/share/3pm/sources.tsv
 
 test: 3pm
 	sh tests/test.sh
