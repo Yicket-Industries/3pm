@@ -100,27 +100,43 @@ int threepm_registry_supports_metadata(const char *path, const char *source) {
   }
   return 0;
 }
-/* Connectivity probes check transport only. A reachable URL is NOT
-   proof that this registry can parse or install its packages. */
-static int probe_source(const Source *s) {
-  pid_t pid=fork();
-  if(pid<0){perror("3pm: fork");return -1;}
-  if(pid==0){
-    FILE *nullfp=fopen("/dev/null","w");
-    if(nullfp){
-      if(dup2(fileno(nullfp),STDOUT_FILENO)<0)_exit(127);
-      if(dup2(fileno(nullfp),STDERR_FILENO)<0)_exit(127);
-      fclose(nullfp);
-    }
-    execlp("curl","curl","--silent","--show-error","--location","--head",
-      "--fail","--proto","=https","--proto-redir","=https",
-      "--max-redirs","3","--connect-timeout","5","--max-time","12",
-      "--output","/dev/null","--",s->url,(char *)NULL);
-    _exit(127);
-  }
-  int status=0;
-  if(waitpid(pid,&status,0)<0)return -1;
-  return WIFEXITED(status)&&WEXITSTATUS(status)==0?0:-1;
+/* Transport probes check an endpoint's HTTPS availability, not whether a
+   package adapter can parse a particular package. Prefer HEAD for project
+   URLs, and GET for APIs that demonstrably reject homepage HEAD probes. */
+typedef struct { const char *url; int get; } Probe;
+static Probe probe_endpoint(const Source *s) {
+ if(!strcmp(s->id,"crates-io"))
+   return (Probe){"https://crates.io/api/v1/crates/serde",1};
+ if(!strcmp(s->id,"npm"))
+   return (Probe){"https://registry.npmjs.org/express/latest",1};
+ return (Probe){s->url,0};
+}
+static int probe_source(const Probe *probe) {
+ pid_t pid=fork();
+ if(pid<0){perror("3pm: fork");return -1;}
+ if(pid==0){
+   FILE *nullfp=fopen("/dev/null","w");
+   if(nullfp){
+     if(dup2(fileno(nullfp),STDOUT_FILENO)<0)_exit(127);
+     if(dup2(fileno(nullfp),STDERR_FILENO)<0)_exit(127);
+     fclose(nullfp);
+   }
+   if(probe->get)
+     execlp("curl","curl","--silent","--show-error","--location",
+       "--fail","--proto","=https","--proto-redir","=https",
+       "--max-redirs","3","--connect-timeout","5","--max-time","12",
+       "--max-filesize","2097152","--output","/dev/null","--",
+       probe->url,(char *)NULL);
+   else
+     execlp("curl","curl","--silent","--show-error","--location","--head",
+       "--fail","--proto","=https","--proto-redir","=https",
+       "--max-redirs","3","--connect-timeout","5","--max-time","12",
+       "--output","/dev/null","--",probe->url,(char *)NULL);
+   _exit(127);
+ }
+ int status=0;
+ if(waitpid(pid,&status,0)<0)return -1;
+ return WIFEXITED(status)&&WEXITSTATUS(status)==0?0:-1;
 }
 int threepm_registry_command(const char *path,const char *command,int argc,char **argv) {
   const char *where=default_path(path);
@@ -131,8 +147,9 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
     for(size_t i=0;i<source_count;i++) {
       Source *s=&sources[i];
       if(strcmp(argv[0],"all") && strcmp(argv[0],s->id))continue;
-      int ok=probe_source(s)==0;
-      printf("%-20s %s  %s\n",s->id,ok?"reachable":"failed/unverified",s->url);
+      Probe probe=probe_endpoint(s);
+      int ok=probe_source(&probe)==0;
+      printf("%-20s %s  %s\n",s->id,ok?"reachable":"failed/unverified",probe.url);
       checked++;if(ok)reachable++;
     }
     if(!checked){fprintf(stderr,"3pm: unknown source: %s\n",argv[0]);return 2;}
