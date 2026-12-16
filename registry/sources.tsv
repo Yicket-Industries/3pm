@@ -13,12 +13,12 @@ slackbuilds	linux	community	https://slackbuilds.org	slackbuild	metadata	live
 crux-ports	linux	distro	https://crux.nu/portdb	crux-pkgfile	metadata	live
 gnu-guix	linux	distro	https://git.savannah.gnu.org/cgit/guix.git	guix-scheme	metadata	live
 artix	linux	distro	https://packages.artixlinux.org	arch-pkgbuild	metadata	live
-manjaro	linux	distro	https://gitlab.manjaro.org/packages	arch-pkgbuild	metadata	live
+manjaro	linux	distro	https://repo.manjaro.org/	arch-pkgbuild	metadata	live
 cachyos	linux	distro	https://github.com/CachyOS/CachyOS-PKGBUILDS	arch-pkgbuild	metadata	live
 endeavouros	linux	distro	https://github.com/endeavouros-team/PKGBUILDS	arch-pkgbuild	metadata	live
 chimera-cports	linux	distro	https://github.com/chimera-linux/cports	cports	metadata	live
 kiss	linux	distro	https://github.com/kisslinux/repo	kiss	metadata	live
-exherbo	linux	distro	https://git.exherbo.org/exherbo/arbor.git	exheres	metadata	live
+exherbo	linux	distro	https://summer.exherbo.org/repositories/arbor/index.html	exheres	metadata	live
 solus	linux	distro	https://github.com/getsolus/packages	ypkg	metadata	live
 mageia	linux	distro	https://svnweb.mageia.org/packages/	rpm-spec	metadata	live
 openmandriva	linux	distro	https://github.com/OpenMandrivaAssociation	rpm-spec	metadata	live
