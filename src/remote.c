@@ -81,12 +81,11 @@ static int fetch_https(const char *url,char **out) {
    close(fds[0]);
    if(dup2(fds[1],STDOUT_FILENO)<0)_exit(127);
    close(fds[1]);
-   execlp("curl","curl","--fail","--silent","--show-error","--location",
-          "--proto","=https","--proto-redir","=https","--max-redirs","3",
-          "--connect-timeout","5","--max-time","15","--max-filesize","2097152",
-          "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
-          "--",url,(char *)NULL);
-   perror("3pm: curl (install curl first)");_exit(127);
+   execlp("wget","wget","--quiet","--https-only","--max-redirect=3",
+          "--connect-timeout=5","--timeout=15","--tries=1",
+          "--user-agent=3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
+          "--output-document=-","--",url,(char *)NULL);
+   perror("3pm: wget (install GNU Wget first)");_exit(127);
  }
  close(fds[1]);
  char *buf=malloc(MAX_RESPONSE+1);
