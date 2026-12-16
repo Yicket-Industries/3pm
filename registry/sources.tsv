@@ -39,7 +39,7 @@ homebrew-cask	macos	mac-apps	https://github.com/Homebrew/homebrew-cask	brew-cask
 macports	macos	mac-packages	https://github.com/macports/macports-ports	portfile	metadata	live
 fink	macos	mac-packages	https://github.com/fink/fink-distributions	fink-info	catalog	no
 pkgsrc	macos	cross-platform	https://github.com/NetBSD/pkgsrc	pkgsrc-makefile	catalog	no
-conda-forge	macos	cross-platform	https://github.com/conda-forge/staged-recipes	conda-meta	catalog	no
+conda-forge	macos	cross-platform	https://github.com/conda-forge/staged-recipes	conda-meta	metadata	live
 spack	macos	cross-platform	https://github.com/spack/spack-packages	spack-recipe	catalog	no
 pkgx-pantry	macos	mac-packages	https://github.com/pkgxdev/pantry	pkgx-yaml	catalog	no
 rudix	macos	mac-packages	https://github.com/rudix-mac/rudix	rudix-ports	catalog	no
