@@ -1,0 +1,125 @@
+#include "registry.h"
+#include <ctype.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+
+#define MAX_SOURCES 256
+#define MAX_FIELD 1024
+
+typedef struct {
+  char id[96], platform[16], kind[64], url[MAX_FIELD], format[80], state[24];
+} Source;
+static Source sources[MAX_SOURCES];
+static size_t source_count;
+
+static int copy_field(char *dst, size_t limit, const char *src) {
+  if (!*src || strlen(src)>=limit) return -1;
+  strcpy(dst, src); return 0;
+}
+static int valid_token(const char *value) {
+  if (!isalnum((unsigned char)*value)) return 0;
+  for (const unsigned char *p=(const unsigned char *)value; *p; p++)
+    if (!isalnum(*p) && *p!='-' && *p!='_') return 0;
+  return 1;
+}
+static int valid_url(const char *url) {
+  if (strncmp(url,"https://",8)!=0 || !url[8] || url[8]=='/' || strchr(url,'@')) return 0;
+  for (const unsigned char *p=(const unsigned char *)url; *p; p++)
+    if (*p<=32 || *p==127) return 0;
+  return 1;
+}
+static int load_sources(const char *path) {
+  FILE *fp=fopen(path,"r");
+  if (!fp) {
+    fprintf(stderr,"3pm: cannot open source registry '%s': %s\n",path,strerror(errno));return -1;
+  }
+  source_count=0;
+  char *line=NULL;size_t capacity=0;ssize_t n;unsigned long line_no=0;int result=0;
+  while ((n=getline(&line,&capacity,fp))>=0) {
+    line_no++;
+    if (n>8192) {fprintf(stderr,"3pm: registry line %lu too long\n",line_no);result=-1;break;}
+    while (n && (line[n-1]=='\n'||line[n-1]=='\r'))line[--n]=0;
+    if (!*line || *line=='#')continue;
+    char *fields[7]={0};int count=0;
+    char *cursor=line;
+    fields[count++]=cursor;
+    while (*cursor && count<7) {
+      if (*cursor=='\t') { *cursor=0;fields[count++]=cursor+1; }
+      cursor++;
+    }
+    if (count!=6 || source_count>=MAX_SOURCES) {
+      fprintf(stderr,"3pm: registry line %lu must have exactly 6 fields\n",line_no);
+      result=-1;break;
+    }
+    Source *s=&sources[source_count];memset(s,0,sizeof(*s));
+    if (copy_field(s->id,sizeof(s->id),fields[0])<0 ||
+        copy_field(s->platform,sizeof(s->platform),fields[1])<0 ||
+        copy_field(s->kind,sizeof(s->kind),fields[2])<0 ||
+        copy_field(s->url,sizeof(s->url),fields[3])<0 ||
+        copy_field(s->format,sizeof(s->format),fields[4])<0 ||
+        copy_field(s->state,sizeof(s->state),fields[5])<0 ||
+        !valid_token(s->id) || !valid_token(s->kind) ||
+        !valid_token(s->format) || !valid_url(s->url) ||
+        (strcmp(s->platform,"linux") && strcmp(s->platform,"macos")) ||
+        strcmp(s->state,"catalog")) {
+      fprintf(stderr,"3pm: invalid source registry entry on line %lu\n",line_no);
+      result=-1;break;
+    }
+    for (size_t i=0;i<source_count;i++)
+      if (!strcmp(sources[i].id,s->id)) {
+        fprintf(stderr,"3pm: duplicate source '%s' on line %lu\n",s->id,line_no);
+        result=-1;break;
+      }
+    if (result<0)break;
+    source_count++;
+  }
+  if (ferror(fp)) {fputs("3pm: error reading source registry\n",stderr);result=-1;}
+  free(line);fclose(fp);return result;
+}
+static const char *default_path(const char *path) {
+  if (path && *path)return path;
+  const char *env=getenv("THREEPM_SOURCES");
+  if (env && *env)return env;
+  FILE *fp=fopen("./registry/sources.tsv","r");
+  if (fp) {fclose(fp);return "./registry/sources.tsv";}
+  return "/usr/local/share/3pm/sources.tsv";
+}
+int threepm_registry_command(const char *path,const char *command,int argc,char **argv) {
+  const char *where=default_path(path);
+  if (load_sources(where)<0) return 1;
+  if (!strcmp(command,"repo")) {
+    if (argc!=1) {fputs("Usage: 3pm repo SOURCE_ID\n",stderr);return 2;}
+    for (size_t i=0;i<source_count;i++)if(!strcmp(sources[i].id,argv[0])) {
+      const Source *s=&sources[i];
+      printf("ID: %s\nPlatform: %s\nKind: %s\nURL: %s\nMetadata format: %s\nIntegration: %s (not live)\n",
+             s->id,s->platform,s->kind,s->url,s->format,s->state);
+      return 0;
+    }
+    fprintf(stderr,"3pm: unknown source: %s\n",argv[0]);return 1;
+  }
+  if (argc>1 || (argc==1 && strcmp(argv[0],"linux") && strcmp(argv[0],"macos") && strcmp(argv[0],"--validate"))) {
+    fputs("Usage: 3pm repos [linux|macos|--validate]\n",stderr);return 2;
+  }
+  size_t linux_count=0,mac_count=0;
+  for (size_t i=0;i<source_count;i++) {
+    if (!strcmp(sources[i].platform,"linux"))linux_count++;else mac_count++;
+  }
+  if (argc==1 && !strcmp(argv[0],"--validate")) {
+    printf("Source catalog valid: %zu total (%zu linux, %zu macos); live adapters: 0\n",
+      source_count,linux_count,mac_count);
+    return 0;
+  }
+  const char *filter=argc?argv[0]:NULL;size_t shown=0;
+  for (size_t i=0;i<source_count;i++) {
+    Source *s=&sources[i];
+    if (filter && strcmp(filter,s->platform))continue;
+    printf("%-20s %-5s %-17s %s\n",s->id,s->platform,s->format,s->url);
+    shown++;
+  }
+  printf("Catalog: %zu shown, %zu total (%zu linux, %zu macos). Live adapters: 0.\n",
+    shown,source_count,linux_count,mac_count);
+  return 0;
+}
