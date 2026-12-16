@@ -177,36 +177,100 @@ static int archive_check(const char *archive){
  if(bad||!count||!WIFEXITED(status)||WEXITSTATUS(status)!=0)return fail("unsafe or invalid gzip tar archive");
  return 0;
 }
-static int download(const InstallItem *p,const char *cache,char *output){
+static int host_matches(const InstallItem *p){
+ if(!p->binary_url||!p->binary_url[0]||!p->binary_hash||!p->binary_hash[0])return 0;
+ struct utsname u;
+ if(uname(&u)!=0)return 0;
+ const char *os=!strcmp(u.sysname,"Darwin")?"macos":!strcmp(u.sysname,"Linux")?"linux":"unknown";
+ const char *arch=!strcmp(u.machine,"arm64")?"aarch64":u.machine;
+ return !strcmp(os,p->binary_os)&&!strcmp(arch,p->binary_arch);
+}
+static int download(const InstallItem *p,const char *cache,char *output,int binary){
  char name[300],part[MAXPATH],digest[65];
- if(!valid(p->name)||!valid(p->version)||strlen(p->sha256)!=64)
+ const char *url=binary?p->binary_url:p->archive;
+ const char *expected=binary?p->binary_hash:p->sha256;
+ if(!valid(p->name)||!valid(p->version)||!expected||strlen(expected)!=64)
   return fail("invalid package identity or SHA-256");
- if(strncmp(p->archive,"https://",8)!=0||strchr(p->archive+8,'@'))
+ if(!url||strncmp(url,"https://",8)!=0||strchr(url+8,'@'))
   return fail("archive must be HTTPS without embedded credentials");
- if(snprintf(name,sizeof(name),"%s-%s.tar.gz",p->name,p->version)>=(int)sizeof(name)||
-    path(output,MAXPATH,cache,name)<0||
+ if(binary){
+  if(snprintf(name,sizeof(name),"%s-%s-bin-%s-%s.tar.gz",
+       p->name,p->version,p->binary_os,p->binary_arch)>=(int)sizeof(name))
+   return fail("binary cache name too long");
+ }else if(snprintf(name,sizeof(name),"%s-%s.tar.gz",p->name,p->version)>=(int)sizeof(name))
+   return fail("cache name too long");
+ if(path(output,MAXPATH,cache,name)<0||
     snprintf(part,sizeof(part),"%s.part",output)>=(int)sizeof(part))
   return fail("cache path too long");
- if(sha256_file(output,digest)==0&&!strcmp(digest,p->sha256)){
-  fprintf(stderr,"[3PM] CACHED       %s\n",p->name);return 0;
+ if(sha256_file(output,digest)==0&&!strcmp(digest,expected)){
+  fprintf(stderr,"[3PM] CACHE        %s (verified)\n",p->name);return 0;
  }
  unlink(output);unlink(part);
- fprintf(stderr,"[3PM] DOWNLOADING  %s %s\n",p->name,p->version);
+ fprintf(stderr,"[3PM] DOWNLOADING  %s %s%s\n",p->name,p->version,binary?" (binary)":" (source)");
+ progress_name=p->name;phase="downloading";progress_file=part;
  char *const args[]={"wget","--https-only","--max-redirect=3",
-  "--connect-timeout=10","--timeout=30","--tries=3",
+  "--connect-timeout=10","--timeout=30","--tries=3","--server-response",
   "--user-agent=3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
-  "--output-document",part,"--",(char *)p->archive,NULL};
- if(run(NULL,"wget",args)) {unlink(part);return 1;}
+  "--output-document",part,"--",(char *)url,NULL};
+ int status=run(NULL,"wget",args);
+ progress_file=NULL;
+ if(status){unlink(part);return 1;}
  struct stat st;
  if(lstat(part,&st)<0||!S_ISREG(st.st_mode)||st.st_size>536870912){
   unlink(part);return fail("download invalid or exceeds 512 MiB");
  }
- if(sha256_file(part,digest)<0||strcmp(digest,p->sha256)){
-  unlink(part);return fail("SHA-256 mismatch; refusing to build");
+ if(sha256_file(part,digest)<0||strcmp(digest,expected)){
+  unlink(part);return fail("SHA-256 mismatch; refusing to install");
  }
  if(rename(part,output)<0){unlink(part);return fail("cannot commit verified cache file");}
  fprintf(stderr,"[3PM] VERIFIED     %s (SHA-256)\n",p->name);
  return 0;
+}
+static void hash_text(const char *text,char hex[65]){
+ Sha256 sha;unsigned char digest[32];
+ sha256_init(&sha);sha256_update(&sha,text,strlen(text));
+ sha256_final(&sha,digest);sha256_hex(digest,hex);
+}
+static int receipt_path(char *result,const char *prefix,const InstallItem *p){
+ char dir[MAXPATH];if(path(dir,sizeof(dir),prefix,"share/3pm/receipts")<0)return -1;
+ return path(result,MAXPATH,dir,p->name);
+}
+static int installed(const InstallItem *p,const char *prefix){
+ char receipt[MAXPATH],key[65],old[65]={0};
+ if(receipt_path(receipt,prefix,p)<0||!p->recipe_hash)return 0;
+ hash_text(prefix,key);
+ FILE *f=fopen(receipt,"r");if(!f)return 0;
+ char version[128]={0},recipe[65]={0},dest[65]={0};
+ int valid_record=fscanf(f,"%127s %64s %64s",version,recipe,dest)==3;
+ fclose(f);
+ return valid_record&&!strcmp(version,p->version)&&
+        !strcmp(recipe,p->recipe_hash)&&!strcmp(dest,key);
+}
+static int mark_installed(const InstallItem *p,const char *prefix){
+ char receipt[MAXPATH],dir[MAXPATH],tmp[MAXPATH],key[65];
+ if(receipt_path(receipt,prefix,p)<0||
+    path(dir,sizeof(dir),prefix,"share/3pm/receipts")<0||
+    mkdir_p(dir)<0||
+    snprintf(tmp,sizeof(tmp),"%s.tmp",receipt)>=(int)sizeof(tmp))
+  return fail("cannot write package receipt");
+ hash_text(prefix,key);
+ int fd=open(tmp,O_WRONLY|O_CREAT|O_EXCL,0600);
+ if(fd<0)return fail("cannot create package receipt");
+ FILE *f=fdopen(fd,"w");
+ if(!f){close(fd);unlink(tmp);return fail("receipt stream failed");}
+ int ok=fprintf(f,"%s %s %s\n",p->version,p->recipe_hash,key)>0&&fflush(f)==0;
+ if(fclose(f)!=0)ok=0;
+ if(!ok||rename(tmp,receipt)<0){unlink(tmp);return fail("receipt update failed");}
+ return 0;
+}
+static int install_binary(const InstallItem *p,const char *archive,const char *prefix){
+ if(archive_check(archive))return 1;
+ if(mkdir_p(prefix)<0)return fail("cannot create install prefix");
+ fprintf(stderr,"[3PM] BINARY       %s (%s/%s)\n",p->name,p->binary_os,p->binary_arch);
+ char *const args[]={"tar","-xzf",(char *)archive,"-C",(char *)prefix,
+  "--no-same-owner","--no-same-permissions",NULL};
+ progress_file=NULL;phase="installing";progress_name=p->name;
+ return run(NULL,"tar",args);
 }
 static int build(const InstallItem *p,const char *archive,const char *work,const char *prefix){
  char src[MAXPATH],name[300],opt[MAXPATH];
