@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -eux
 cd "$(dirname "$0")/.."
 BINARY="$(pwd)/3pm"
 ROOT="$(pwd)/examples"
