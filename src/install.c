@@ -175,6 +175,36 @@ static int archive_check(const char *archive){
  free(line);fclose(f);
  int status=0;waitpid(pid,&status,0);
  if(bad||!count||!WIFEXITED(status)||WEXITSTATUS(status)!=0)return fail("unsafe or invalid gzip tar archive");
+ /* Refuse absolute and traversing member names, including binary packages. */
+ int names[2];if(pipe(names)<0)return fail("archive name pipe failed");
+ pid=fork();
+ if(pid<0){close(names[0]);close(names[1]);return fail("archive name fork failed");}
+ if(pid==0){
+  close(names[0]);if(dup2(names[1],STDOUT_FILENO)<0)_exit(127);close(names[1]);
+  execlp("tar","tar","-tzf",archive,(char *)NULL);_exit(127);
+ }
+ close(names[1]);f=fdopen(names[0],"r");
+ if(!f){close(names[0]);return fail("archive names stream failed");}
+ line=NULL;cap=0;bad=0;count=0;
+ while((n=getline(&line,&cap,f))>=0){
+  count++;
+  if(count>100000){bad=1;break;}
+  if(n>0&&line[n-1]=='\n')line[n-1]=0;
+  const char *p=line;
+  while(p[0]=='.'&&p[1]=='/')p+=2;
+  if(!*p||*p=='/'||strchr(p,'\\')||strchr(p,'\r')){bad=1;break;}
+  for(const char *q=p;*q;){
+   const char *end=strchr(q,'/');
+   size_t segment=end?(size_t)(end-q):strlen(q);
+   if(segment==2&&q[0]=='.'&&q[1]=='.'){bad=1;break;}
+   q=end?end+1:q+segment;
+  }
+  if(bad)break;
+ }
+ free(line);fclose(f);
+ do{pid=waitpid(pid,&status,0);}while(pid<0&&errno==EINTR);
+ if(bad||pid<0||!WIFEXITED(status)||WEXITSTATUS(status)!=0)
+  return fail("unsafe archive member path");
  return 0;
 }
 static int host_matches(const InstallItem *p){
@@ -236,7 +266,7 @@ static int receipt_path(char *result,const char *prefix,const InstallItem *p){
  return path(result,MAXPATH,dir,p->name);
 }
 static int installed(const InstallItem *p,const char *prefix){
- char receipt[MAXPATH],key[65],old[65]={0};
+ char receipt[MAXPATH],key[65];
  if(receipt_path(receipt,prefix,p)<0||!p->recipe_hash)return 0;
  hash_text(prefix,key);
  FILE *f=fopen(receipt,"r");if(!f)return 0;

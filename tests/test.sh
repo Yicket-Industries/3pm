@@ -361,6 +361,51 @@ HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo
 test -x "$TMP/prefix/bin/demo"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
+# Installed receipt should prevent recompiling an identical recipe.
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reinstall.log" 2>&1
+grep -Fq 'SKIP' "$TMP/reinstall.log"
+# A pinned, platform-matched binary should bypass source building entirely.
+os=$(uname -s)
+case "$os" in Linux) os=linux ;; Darwin) os=macos ;; esac
+arch=$(uname -m)
+[ "$arch" = arm64 ] && arch=aarch64
+mkdir -p "$TMP/binary-fixture/bin" "$TMP/binary-recipes"
+printf '#!/bin/sh\necho 3pm-binary\n' > "$TMP/binary-fixture/bin/bindemo"
+chmod +x "$TMP/binary-fixture/bin/bindemo"
+tar -czf "$TMP/binary.tar.gz" -C "$TMP/binary-fixture" bin
+binary_checksum=$(python3 - "$TMP/binary.tar.gz" <<'PY'
+import hashlib,sys
+print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())
+PY
+)
+cp "$TMP/fixture-recipes/demo.toml" "$TMP/binary-recipes/demo.toml"
+cat >> "$TMP/binary-recipes/demo.toml" <<EOF
+[binary]
+url = "https://example.test/demo-binary.tar.gz"
+sha256 = "$binary_checksum"
+os = "$os"
+arch = "$arch"
+EOF
+cat > "$TMP/bin/wget" <<'SH'
+#!/bin/sh
+out=;previous=
+for arg do
+  if [ "$previous" = '--output-document' ]; then out=$arg; fi
+  previous=$arg
+  url=$arg
+done
+case "$url" in
+  https://example.test/demo-binary.tar.gz) cp "$THREEPM_TEST_BINARY" "$out" ;;
+  https://example.test/demo.tar.gz) cp "$THREEPM_TEST_ARCHIVE" "$out" ;;
+  *) exit 8 ;;
+esac
+SH
+chmod +x "$TMP/bin/wget"
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" THREEPM_TEST_BINARY="$TMP/binary.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/binary-recipes" --prefix "$TMP/binary-prefix" install demo > "$TMP/binary.log" 2>&1
+test "$("$TMP/binary-prefix/bin/bindemo")" = 3pm-binary
+grep -Fq 'BINARY' "$TMP/binary.log"
 # A mismatched pin MUST prevent both downloads being accepted and execution.
 mkdir -p "$TMP/invalid-recipes"
 sed "s|sha256 = \"$checksum\"|sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\"|" \
