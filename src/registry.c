@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #define MAX_SOURCES 256
 #define MAX_FIELD 1024
@@ -98,9 +100,46 @@ int threepm_registry_supports_metadata(const char *path, const char *source) {
   }
   return 0;
 }
+/* Connectivity probes check transport only. A reachable URL is NOT
+   proof that this registry can parse or install its packages. */
+static int probe_source(const Source *s) {
+  pid_t pid=fork();
+  if(pid<0){perror("3pm: fork");return -1;}
+  if(pid==0){
+    FILE *nullfp=fopen("/dev/null","w");
+    if(nullfp){
+      if(dup2(fileno(nullfp),STDOUT_FILENO)<0)_exit(127);
+      if(dup2(fileno(nullfp),STDERR_FILENO)<0)_exit(127);
+      fclose(nullfp);
+    }
+    execlp("curl","curl","--silent","--show-error","--location","--head",
+      "--fail","--proto","=https","--proto-redir","=https",
+      "--max-redirs","3","--connect-timeout","5","--max-time","12",
+      "--output","/dev/null","--",s->url,(char *)NULL);
+    _exit(127);
+  }
+  int status=0;
+  if(waitpid(pid,&status,0)<0)return -1;
+  return WIFEXITED(status)&&WEXITSTATUS(status)==0?0:-1;
+}
 int threepm_registry_command(const char *path,const char *command,int argc,char **argv) {
   const char *where=default_path(path);
   if (load_sources(where)<0) return 1;
+  if (!strcmp(command,"probe")) {
+    if(argc!=1){fputs("Usage: 3pm probe SOURCE_ID|all\n",stderr);return 2;}
+    size_t checked=0,reachable=0;
+    for(size_t i=0;i<source_count;i++) {
+      Source *s=&sources[i];
+      if(strcmp(argv[0],"all") && strcmp(argv[0],s->id))continue;
+      int ok=probe_source(s)==0;
+      printf("%-20s %s  %s\n",s->id,ok?"reachable":"failed/unverified",s->url);
+      checked++;if(ok)reachable++;
+    }
+    if(!checked){fprintf(stderr,"3pm: unknown source: %s\n",argv[0]);return 2;}
+    printf("Transport probe: %zu/%zu reachable (not package-adapter status)\n",reachable,checked);
+    return checked==reachable?0:1;
+  }
+
   if (!strcmp(command,"repo")) {
     if (argc!=1) {fputs("Usage: 3pm repo SOURCE_ID\n",stderr);return 2;}
     for (size_t i=0;i<source_count;i++)if(!strcmp(sources[i].id,argv[0])) {
