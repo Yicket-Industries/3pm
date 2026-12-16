@@ -117,7 +117,7 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
   size_t linux_count=0,mac_count=0,metadata_count=0;
   for (size_t i=0;i<source_count;i++) {
     if (!strcmp(sources[i].platform,"linux"))linux_count++;else mac_count++;
-    if (!strcmp(sources[i].live,"yes"))metadata_count++;
+    if (!strcmp(sources[i].live,"live"))metadata_count++;
   }
   if (argc==1 && !strcmp(argv[0],"--validate")) {
     printf("Source catalog valid: %zu total (%zu linux, %zu macos); live metadata adapters: %zu\n",
