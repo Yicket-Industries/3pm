@@ -51,7 +51,8 @@ static int fetch_https(const char *url,char **out) {
  while(count<MAX_RESPONSE){
    ssize_t got=read(fds[0],buf+count,MAX_RESPONSE-count);
    if(got<0){if(errno==EINTR)continue;overflow=1;break;}
-   if(got==0)break;count+=(size_t)got;
+   if(got==0)break;
+   count+=(size_t)got;
  }
  if(count==MAX_RESPONSE){char ch;ssize_t got=read(fds[0],&ch,1);if(got>0)overflow=1;}
  close(fds[0]);
@@ -65,7 +66,8 @@ static int fetch_https(const char *url,char **out) {
 /* Minimal non-executing JSON scanner: navigate object members without
    treating a key inside a nested value as an immediate object member. */
 static const char *skip_string(const char *p){
- if(*p!='"')return NULL;p++;
+ if(*p!='"')return NULL;
+ p++;
  while(*p){
    if(*p=='"')return p+1;
    if(*p=='\\'){p++;if(!*p)return NULL;}
