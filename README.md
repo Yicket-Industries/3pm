@@ -1,5 +1,7 @@
 # 3PM
 
+Current development version: **0.2.0.0.development**. See [the five-part versioning rules](docs/VERSIONING.md).
+
 ## Coming out sometime (like hl3)
 
 The Missing Package Manager for Linux From Scratch | The **Not** Missing Package Manager for macOS

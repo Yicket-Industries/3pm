@@ -12,6 +12,9 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#ifndef THREEPM_BUILD_VERSION
+#error "THREEPM_BUILD_VERSION must be provided by the build system"
+#endif
 #define MAX_PACKAGES 512
 #define MAX_DEPENDENCIES 64
 #define MAX_VALUE 1024
@@ -314,7 +317,7 @@ static void help(void) {
   puts("  repo SOURCE_ID       Show source provenance and adapter status");
   puts("  probe SOURCE_ID|all  Check HTTPS reachability (not adapter status)");
   puts("  query SOURCE PACKAGE Query live upstream package metadata over HTTPS");
-  puts("  version              Print build version");
+  puts("  version, --version   Print full five-part build version");
   puts("Default install prefix: ~/.local/3pm; confirm before downloading/building.");
 }
 int main(int argc,char **argv) {
@@ -345,7 +348,7 @@ int main(int argc,char **argv) {
   }
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
   const char *cmd=argv[pos++];
-  if(!strcmp(cmd,"version")){puts("3pm 0.1.0-c");return 0;}
+  if(!strcmp(cmd,"version")||!strcmp(cmd,"--version")){printf("3pm %s\n",THREEPM_BUILD_VERSION);return 0;}
   if(!strcmp(cmd,"repos") || !strcmp(cmd,"repo") || !strcmp(cmd,"probe"))
     return threepm_registry_command(sources_path,cmd,argc-pos,argv+pos);
   if(!strcmp(cmd,"query")){

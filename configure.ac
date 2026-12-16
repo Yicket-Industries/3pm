@@ -1,5 +1,5 @@
 AC_PREREQ([2.69])
-AC_INIT([3PM], [0.1.0], [https://github.com/Yicket-Industries/3pm/issues])
+AC_INIT([3PM], [0.2.0.0], [https://github.com/Yicket-Industries/3pm/issues])
 AC_CONFIG_SRCDIR([src/threepm.c])
 AC_CONFIG_AUX_DIR([build-aux])
 AM_INIT_AUTOMAKE([foreign subdir-objects])
@@ -38,5 +38,22 @@ AS_CASE([$enable_sanitizer],
  [address|undefined|address,undefined], [CFLAGS="$CFLAGS -fsanitize=$enable_sanitizer -fno-omit-frame-pointer"; LDFLAGS="$LDFLAGS -fsanitize=$enable_sanitizer"],
  [AC_MSG_ERROR([unsupported sanitizer: $enable_sanitizer])])
 
+dnl The numeric version comes from AC_INIT; suffix from the Git branch at configure time.
+AC_ARG_WITH([release-branch],
+ [AS_HELP_STRING([--with-release-branch=NAME], [version suffix (Git branch or source)])],
+ [THREEPM_BRANCH=$withval],
+ [THREEPM_BRANCH=source
+  AS_IF([test -e "$srcdir/.git"], [
+   AS_IF([command -v git >/dev/null 2>&1], [
+    detected_branch=`git -C "$srcdir" symbolic-ref --quiet --short HEAD 2>/dev/null || :`
+    AS_IF([test -n "$detected_branch"], [THREEPM_BRANCH=$detected_branch])
+   ])
+  ])
+ ])
+AS_CASE([$THREEPM_BRANCH],
+ [main|experimental|development|alpha|nightly|beta|linux-spc|macos-spc|mac-ci|wintest|source], [],
+ [AC_MSG_ERROR([unsupported release branch: $THREEPM_BRANCH])])
+AC_SUBST([THREEPM_BRANCH])
+AC_MSG_NOTICE([3PM version: $PACKAGE_VERSION.$THREEPM_BRANCH])
 AC_CONFIG_FILES([Makefile])
 AC_OUTPUT
