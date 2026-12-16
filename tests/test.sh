@@ -13,6 +13,11 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 "$BINARY" --recipes "$ROOT" plan tmux > "$TMP/plan.json"
 grep -q '"install_enabled": false' "$TMP/plan.json"
 grep -q '"source_repository": "github-releases"' "$TMP/plan.json"
+# Recipe parser accepts compiler/configuration options without misparsing them as dependencies.
+mkdir -p "$TMP/flag-recipes"
+sed '/^system = "autotools"$/a\
+configure_args = ["--without-cxx", "--enable-widec"]' "$ROOT/ncurses.toml" > "$TMP/flag-recipes/ncurses.toml"
+"$BINARY" --recipes "$TMP/flag-recipes" list | grep -q '^ncurses '
 python3 - "$TMP/plan.json" <<'PY'
 import json, sys
 p=json.load(open(sys.argv[1], encoding='utf-8'))

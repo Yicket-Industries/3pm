@@ -72,6 +72,36 @@ static int quoted(const char *src,char *out,size_t size) {
   if(*src && *src!='#')return fail("unexpected content after TOML string");
   out[n]=0;return 0;
 }
+static int flag_array(const char *text,char values[MAX_DEPENDENCIES][MAX_NAME],int *count) {
+  char copy[MAX_LINE];
+  if(put(copy,sizeof(copy),text,"configure_args")<0)return -1;
+  char *p=trim(copy);
+  if(*p++!='[')return fail("expected configure_args array");
+  *count=0;
+  for(;;) {
+    p=trim(p);
+    if(*p==']'){
+      p=trim(p+1);
+      return (!*p||*p=='#')?0:fail("unexpected configure_args suffix");
+    }
+    if(*p!='"'||*count==MAX_DEPENDENCIES)return fail("invalid configure_args array");
+    char *end=++p;
+    while(*end&&*end!='"'){
+      if(*end=='\\')return fail("configure_args escapes unsupported");
+      end++;
+    }
+    if(!*end)return fail("unterminated configure_args flag");
+    *end=0;
+    if(strncmp(p,"--",2)!=0||strlen(p)>=MAX_NAME)return fail("invalid configure argument");
+    for(const unsigned char *c=(const unsigned char *)p;*c;c++)
+      if(!(isalnum(*c)||*c=='-'||*c=='_'||*c=='='||*c=='.'||*c=='/'))
+        return fail("invalid configure argument");
+    if(put(values[*count],MAX_NAME,p,"configure argument")<0)return -1;
+    (*count)++;p=trim(end+1);
+    if(*p==','){p++;continue;}
+    if(*p!=']')return fail("invalid configure_args separator");
+  }
+}
 static int array(const char *text,char values[MAX_DEPENDENCIES][MAX_NAME],int *count) {
   char copy[MAX_LINE];
   if(put(copy,sizeof(copy),text,"array")<0)return -1;
@@ -166,7 +196,7 @@ static int read_recipe(const char *path,Package *p) {
     }else if(!strcmp(section,"build")){
       if(!strcmp(key,"system")){dst=p->build_system;capacity=sizeof(p->build_system);}
       else if(!strcmp(key,"configure_args")){
-        result=array(value,p->configure_args,&p->configure_arg_count);
+        result=flag_array(value,p->configure_args,&p->configure_arg_count);
         if(result<0)break;
         continue;
       }
