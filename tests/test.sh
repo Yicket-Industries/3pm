@@ -229,10 +229,15 @@ grep -q 'exact package' "$TMP/pkg-bot-missing.out"
 cat > "$TMP/bin/curl" <<'SH'
 #!/bin/sh
 method=GET
+agent=missing
+previous=
 for arg do
   if [ "$arg" = '--head' ]; then method=HEAD; fi
+  if [ "$previous" = '--user-agent' ]; then agent=$arg; fi
+  previous=$arg
   url=$arg
 done
+[ "$agent" = '3pm/0.2 (+https://github.com/Yicket-Industries/3pm)' ] || exit 22
 case "$url" in
   https://crates.io/api/v1/crates/serde|https://registry.npmjs.org/express/latest)
     [ "$method" = GET ] || exit 22 ;;
