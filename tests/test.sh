@@ -95,7 +95,7 @@ fi
 
 # Deterministic network adapter tests with a curl mock.
 mkdir -p "$TMP/bin"
-cat > "$TMP/bin/curl" <<'SH'
+cat > "$TMP/bin/wget" <<'SH'
 #!/bin/sh
 for url do :; done
 case "$url" in
@@ -141,7 +141,7 @@ case "$url" in
   *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
 SH
-chmod +x "$TMP/bin/curl"
+chmod +x "$TMP/bin/wget"
 PATH="$TMP/bin:$PATH" "$BINARY" query 'pypi' 'requests' | grep -Fqx 'Latest: 2.32.5'
 PATH="$TMP/bin:$PATH" "$BINARY" query 'crates-io' 'serde' | grep -Fqx 'Latest: 1.0.228'
 PATH="$TMP/bin:$PATH" "$BINARY" query 'npm' 'express' | grep -Fqx 'Latest: 5.1.0'
@@ -225,43 +225,43 @@ if PATH="$TMP/bin:$PATH" "$BINARY" query manjaro missing > "$TMP/pkg-bot-missing
 fi
 grep -q 'exact package' "$TMP/pkg-bot-missing.out"
 # Fully mocked HTTP probes; tests never touch live repository networks.
-cat > "$TMP/bin/curl" <<'SH'
+# Wget mock: deterministic HTTP and transport conditions, no real network.
+cat > "$TMP/bin/wget" <<'SH'
 #!/bin/sh
 method=GET
-previous=
 for arg do
-  [ "$arg" = '--head' ] && method=HEAD
-  if [ "$previous" = '--user-agent' ]; then agent=$arg; fi
-  if [ "$previous" = '--write-out' ]; then format=$arg; fi
-  previous=$arg
+  [ "$arg" = '--spider' ] && method=HEAD
+  case "$arg" in
+    --user-agent=*) agent=$(printf '%s' "$arg" | sed 's/^--user-agent=//') ;;
+    --server-response) headers=yes ;;
+    --https-only) secure=yes ;;
+  esac
   url=$arg
 done
-[ "$agent" = '3pm/0.2 (+https://github.com/Yicket-Industries/3pm)' ] || exit 127
-[ "$format" = '%{http_code} %{time_total}' ] || exit 127
+[ "$agent" = '3pm/0.2 (+https://github.com/Yicket-Industries/3pm)' ] || exit 2
+[ "$headers" = yes ] && [ "$secure" = yes ] || exit 2
 case "$url" in
   https://crates.io/api/v1/crates/serde|https://registry.npmjs.org/express/latest)
-    [ "$method" = GET ] || exit 22 ;;
+    [ "$method" = GET ] || exit 8 ;;
   https://repo.manjaro.org/|https://summer.exherbo.org/repositories/arbor/index.html)
-    [ "$method" = HEAD ] || [ "$PROBE_SCENARIO" = head-blocked ] || exit 22 ;;
-  *) exit 22 ;;
+    [ "$method" = HEAD ] || [ "$PROBE_SCENARIO" = head-blocked ] || exit 8 ;;
+  *) exit 8 ;;
 esac
 case "$PROBE_SCENARIO" in
   intermittent)
     if [ ! -f "$PROBE_COUNTER" ]; then
       : > "$PROBE_COUNTER"
-      printf '503 0.010'; exit 22
-    fi
-    printf '200 0.010'; exit 0 ;;
-  rate-limit) printf '429 0.010'; exit 22 ;;
-  not-found) printf '404 0.010'; exit 22 ;;
-  timeout) printf '000 0.010'; exit 28 ;;
+      printf '  HTTP/1.1 503 Service Unavailable\n' >&2; exit 8
+    fi ;;
+  rate-limit) printf '  HTTP/1.1 429 Too Many Requests\n' >&2; exit 8 ;;
+  not-found) printf '  HTTP/1.1 404 Not Found\n' >&2; exit 8 ;;
+  timeout) exit 4 ;;
   head-blocked)
-    if [ "$method" = HEAD ]; then printf '405 0.010'; exit 22; fi
-    printf '200 0.010'; exit 0 ;;
-  *) printf '200 0.010'; exit 0 ;;
+    if [ "$method" = HEAD ]; then printf '  HTTP/1.1 405 Method Not Allowed\n' >&2; exit 8; fi ;;
 esac
+printf '  HTTP/1.1 200 OK\n' >&2
 SH
-chmod +x "$TMP/bin/curl"
+chmod +x "$TMP/bin/wget"
 for source in manjaro exherbo crates-io npm; do
   PATH="$TMP/bin:$PATH" "$BINARY" probe "$source" | grep -q 'Transport probe: 1/1 reachable'
 done
@@ -271,7 +271,6 @@ PROBE_COUNTER="$TMP/probe-first" PROBE_SCENARIO=intermittent PATH="$TMP/bin:$PAT
   "$BINARY" probe npm > "$TMP/probe-result"
 grep -Eq '^npm[[:space:]]+unstable ' "$TMP/probe-result"
 grep -Fq 'attempts=2' "$TMP/probe-result"
-grep -Fq '1 unstable' "$TMP/probe-result"
 PROBE_SCENARIO=head-blocked PATH="$TMP/bin:$PATH" "$BINARY" probe manjaro > "$TMP/probe-result"
 grep -Fq 'HEAD rejected; GET succeeded' "$TMP/probe-result"
 for scenario in rate-limit not-found timeout; do

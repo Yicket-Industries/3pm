@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Autotools on macOS
         if: runner.os == 'macOS'
-        run: brew install autoconf automake
+        run: brew install autoconf automake wget
       - name: Bootstrap genuine Autotools
         run: autoreconf --install --force
       - name: Configure for /usr/bin

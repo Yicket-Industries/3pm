@@ -6,6 +6,17 @@ AM_INIT_AUTOMAKE([foreign subdir-objects])
 AC_PREFIX_DEFAULT([/usr])
 AC_PROG_CC
 AC_PROG_INSTALL
+AC_PATH_PROG([WGET], [wget])
+AS_IF([test -z "$WGET"], [AC_MSG_ERROR([GNU Wget is required for HTTPS metadata queries and probes])])
+AC_ARG_WITH([openssl-wget],
+ [AS_HELP_STRING([--with-openssl-wget], [require Wget compiled with OpenSSL support])],
+ [], [with_openssl_wget=no])
+AS_IF([test "x$with_openssl_wget" = xyes], [
+ AC_MSG_CHECKING([whether Wget is built with OpenSSL])
+ AS_IF(["$WGET" --version 2>/dev/null | grep -i 'ssl/openssl' >/dev/null],
+   [AC_MSG_RESULT([yes])],
+   [AC_MSG_RESULT([no]); AC_MSG_ERROR([GNU Wget with OpenSSL backend required])])
+])
 AC_CHECK_HEADERS([stdio.h stdlib.h string.h unistd.h])
 AC_CHECK_FUNCS([getline fork pipe])
 
