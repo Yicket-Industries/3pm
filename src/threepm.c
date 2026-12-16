@@ -24,7 +24,8 @@ typedef struct {
   char source_repo[MAX_NAME], origin[MAX_VALUE], archive[MAX_VALUE], hash[65];
   char build_system[MAX_NAME], recipe_hash[65], path[PATH_SIZE];
   char binary_url[MAX_VALUE], binary_hash[65], binary_os[MAX_NAME], binary_arch[MAX_NAME];
-  int revision, runtime_count, build_count;
+  int revision, runtime_count, build_count, configure_arg_count;
+  char configure_args[MAX_DEPENDENCIES][MAX_NAME];
   char runtime[MAX_DEPENDENCIES][MAX_NAME], build[MAX_DEPENDENCIES][MAX_NAME];
   int state;
 } Package;
@@ -162,8 +163,13 @@ static int read_recipe(const char *path,Package *p) {
       else result=fail("unknown dependencies key: %s",key);
       if(result<0)break;
       continue;
-    }else if(!strcmp(section,"build") && !strcmp(key,"system")){
-      dst=p->build_system;capacity=sizeof(p->build_system);
+    }else if(!strcmp(section,"build")){
+      if(!strcmp(key,"system")){dst=p->build_system;capacity=sizeof(p->build_system);}
+      else if(!strcmp(key,"configure_args")){
+        result=array(value,p->configure_args,&p->configure_arg_count);
+        if(result<0)break;
+        continue;
+      }
     }
     if(!dst){result=fail("%s:%d: unknown key: %s.%s",path,line,section,key);break;}
     if(quoted(value,v,sizeof(v))<0||put(dst,capacity,v,key)<0){result=-1;break;}
@@ -183,6 +189,14 @@ static int read_recipe(const char *path,Package *p) {
        !valid_name(p->binary_os)||!valid_name(p->binary_arch))
       return fail("invalid binary provenance in %s",path);
     for(int i=0;i<64;i++)p->binary_hash[i]=(char)tolower((unsigned char)p->binary_hash[i]);
+  }
+  for(int i=0;i<p->configure_arg_count;i++){
+    const char *arg=p->configure_args[i];
+    if(strncmp(arg,"--",2)!=0||strlen(arg)>120)
+      return fail("configure argument must start with --");
+    for(const char *c=arg;*c;c++)
+      if(!(isalnum((unsigned char)*c)||*c=='-'||*c=='_'||*c=='='||*c=='.'||*c=='/'))
+        return fail("invalid configure argument");
   }
   for(int i=0;i<64;i++)p->hash[i]=(char)tolower((unsigned char)p->hash[i]);
   if(sha256_file(path,p->recipe_hash)<0)return fail("cannot hash recipe %s",path);
@@ -356,7 +370,8 @@ int main(int argc,char **argv) {
       for(int i=0;i<ordered_count;i++){
         Package *p=&packages[ordered[i]];
         items[i]=(InstallItem){p->name,p->version,p->archive,p->hash,p->build_system,p->recipe_hash,
-          p->binary_url,p->binary_hash,p->binary_os,p->binary_arch};
+          p->binary_url,p->binary_hash,p->binary_os,p->binary_arch,
+          p->configure_args,p->configure_arg_count};
       }
       int status=threepm_execute(items,(size_t)ordered_count,prefix,!strcmp(cmd,"fetch"),yes,verbose,source_only);
       free(items);return status;
