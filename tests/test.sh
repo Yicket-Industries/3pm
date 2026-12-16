@@ -224,29 +224,41 @@ if PATH="$TMP/bin:$PATH" "$BINARY" query manjaro missing > "$TMP/pkg-bot-missing
   echo 'pkg.bot partial match incorrectly accepted' >&2; exit 1
 fi
 grep -q 'exact package' "$TMP/pkg-bot-missing.out"
-# The probe shows the URL it actually checks, instead of silently probing a
-# blocked homepage. GET-only API probes must not be sent as HEAD.
+# Fully mocked HTTP probes; tests never touch live repository networks.
 cat > "$TMP/bin/curl" <<'SH'
 #!/bin/sh
 method=GET
-agent=missing
-retry=missing
 previous=
 for arg do
-  if [ "$arg" = '--head' ]; then method=HEAD; fi
+  [ "$arg" = '--head' ] && method=HEAD
   if [ "$previous" = '--user-agent' ]; then agent=$arg; fi
-  if [ "$previous" = '--retry' ]; then retry=$arg; fi
+  if [ "$previous" = '--write-out' ]; then format=$arg; fi
   previous=$arg
   url=$arg
 done
-[ "$agent" = '3pm/0.2 (+https://github.com/Yicket-Industries/3pm)' ] || exit 22
-[ "$retry" = 2 ] || exit 22
+[ "$agent" = '3pm/0.2 (+https://github.com/Yicket-Industries/3pm)' ] || exit 127
+[ "$format" = '%{http_code} %{time_total}' ] || exit 127
 case "$url" in
   https://crates.io/api/v1/crates/serde|https://registry.npmjs.org/express/latest)
     [ "$method" = GET ] || exit 22 ;;
   https://repo.manjaro.org/|https://summer.exherbo.org/repositories/arbor/index.html)
     [ "$method" = HEAD ] || exit 22 ;;
   *) exit 22 ;;
+esac
+case "$PROBE_SCENARIO" in
+  intermittent)
+    if [ ! -f "$PROBE_COUNTER" ]; then
+      : > "$PROBE_COUNTER"
+      printf '503 0.010'; exit 22
+    fi
+    printf '200 0.010'; exit 0 ;;
+  rate-limit) printf '429 0.010'; exit 22 ;;
+  not-found) printf '404 0.010'; exit 22 ;;
+  timeout) printf '000 0.010'; exit 28 ;;
+  head-blocked)
+    if [ "$method" = HEAD ]; then printf '405 0.010'; exit 22; fi
+    printf '200 0.010'; exit 0 ;;
+  *) printf '200 0.010'; exit 0 ;;
 esac
 SH
 chmod +x "$TMP/bin/curl"
@@ -255,6 +267,23 @@ for source in manjaro exherbo crates-io npm; do
 done
 PATH="$TMP/bin:$PATH" "$BINARY" probe npm | grep -Fq 'https://registry.npmjs.org/express/latest'
 PATH="$TMP/bin:$PATH" "$BINARY" probe crates-io | grep -Fq 'https://crates.io/api/v1/crates/serde'
+PROBE_COUNTER="$TMP/probe-first" PROBE_SCENARIO=intermittent PATH="$TMP/bin:$PATH" \
+  "$BINARY" probe npm > "$TMP/probe-result"
+grep -Eq '^npm[[:space:]]+unstable ' "$TMP/probe-result"
+grep -Fq 'attempts=2' "$TMP/probe-result"
+grep -Fq '1 unstable' "$TMP/probe-result"
+PROBE_SCENARIO=head-blocked PATH="$TMP/bin:$PATH" "$BINARY" probe manjaro > "$TMP/probe-result"
+grep -Fq 'HEAD rejected; GET succeeded' "$TMP/probe-result"
+for scenario in rate-limit not-found timeout; do
+  if PROBE_SCENARIO="$scenario" PATH="$TMP/bin:$PATH" "$BINARY" probe npm > "$TMP/probe-result"; then
+    echo "expected probe failure for $scenario" >&2; exit 1
+  fi
+  case "$scenario" in
+    rate-limit) grep -q rate-limited "$TMP/probe-result" ;;
+    not-found) grep -q http-error "$TMP/probe-result" ;;
+    timeout) grep -q unreachable "$TMP/probe-result" ;;
+  esac
+done
 # Real GNU Autotools generates this Makefile from Makefile.am.
 grep -Eq '^prefix = /usr$' Makefile
 grep -Fq 'bindir = ${exec_prefix}/bin' Makefile

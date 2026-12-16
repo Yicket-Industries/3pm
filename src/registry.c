@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -115,54 +116,113 @@ static Probe probe_endpoint(const Source *s) {
    return (Probe){"https://registry.npmjs.org/express/latest",1};
  return (Probe){s->url,0};
 }
-static int probe_source(const Probe *probe) {
- pid_t pid=fork();
- if(pid<0){perror("3pm: fork");return -1;}
- if(pid==0){
-   FILE *nullfp=fopen("/dev/null","w");
-   if(nullfp){
-     if(dup2(fileno(nullfp),STDOUT_FILENO)<0)_exit(127);
-     if(dup2(fileno(nullfp),STDERR_FILENO)<0)_exit(127);
-     fclose(nullfp);
-   }
-   if(probe->get)
-     execlp("curl","curl","--silent","--show-error","--location",
-       "--fail","--proto","=https","--proto-redir","=https",
-       "--max-redirs","3","--connect-timeout","5","--max-time","12",
-       "--retry","2","--retry-delay","1","--retry-connrefused",
-       "--max-filesize","2097152",
-       "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
-       "--output","/dev/null","--",
-       probe->url,(char *)NULL);
-   else
-     execlp("curl","curl","--silent","--show-error","--location","--head",
-       "--fail","--proto","=https","--proto-redir","=https",
-       "--max-redirs","3","--connect-timeout","5","--max-time","12",
-       "--retry","2","--retry-delay","1","--retry-connrefused",
-       "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
-       "--output","/dev/null","--",probe->url,(char *)NULL);
-   _exit(127);
- }
- int status=0;
- if(waitpid(pid,&status,0)<0)return -1;
- return WIFEXITED(status)&&WEXITSTATUS(status)==0?0:-1;
+typedef struct {int status, curl_code;double seconds;} Attempt;
+typedef struct {const char *label,*reason;int status,attempts;double seconds;int ok;} ProbeResult;
+static Attempt attempt_probe(const Probe *p,int get) {
+  Attempt a={0,127,0};int fds[2];
+  if(pipe(fds)<0)return a;
+  pid_t pid=fork();
+  if(pid<0){close(fds[0]);close(fds[1]);return a;}
+  if(pid==0){
+    close(fds[0]);
+    if(dup2(fds[1],STDOUT_FILENO)<0)_exit(127);
+    close(fds[1]);
+    FILE *nullfp=fopen("/dev/null","w");
+    if(nullfp){dup2(fileno(nullfp),STDERR_FILENO);fclose(nullfp);}
+    const char *method=get?"--get":"--head";
+    /* --get enables GET, but omit it: curl defaults to GET. */
+    if(get)
+      execlp("curl","curl","--silent","--show-error","--location",
+        "--fail","--proto","=https","--proto-redir","=https",
+        "--max-redirs","3","--connect-timeout","5","--max-time","12",
+        "--max-filesize","2097152",
+        "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
+        "--output","/dev/null","--write-out","%{http_code} %{time_total}",
+        "--",p->url,(char *)NULL);
+    else
+      execlp("curl","curl","--silent","--show-error","--location","--head",
+        "--fail","--proto","=https","--proto-redir","=https",
+        "--max-redirs","3","--connect-timeout","5","--max-time","12",
+        "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
+        "--output","/dev/null","--write-out","%{http_code} %{time_total}",
+        "--",p->url,(char *)NULL);
+    (void)method;_exit(127);
+  }
+  close(fds[1]);char buf[96]={0};size_t nbuf=0;
+  while(nbuf<sizeof(buf)-1) {
+    ssize_t n=read(fds[0],buf+nbuf,sizeof(buf)-1-nbuf);
+    if(n<0 && errno==EINTR)continue;
+    if(n<=0)break;
+    nbuf+=(size_t)n;
+  }
+  close(fds[0]);int status=0;pid_t waited;
+  do {waited=waitpid(pid,&status,0);}while(waited<0 && errno==EINTR);
+  a.curl_code=waited<0?127:WIFEXITED(status)?WEXITSTATUS(status):128;
+  if(sscanf(buf,"%d %lf",&a.status,&a.seconds)!=2)a.status=0;
+  return a;
+}
+static int probe_ok(Attempt a){return a.curl_code==0&&a.status>=200&&a.status<400;}
+static const char *probe_reason(Attempt a){
+  if(a.status==429)return "HTTP 429 rate limit";
+  if(a.status>=500)return "HTTP 5xx server error";
+  if(a.status>=400)return "HTTP 4xx rejection";
+  switch(a.curl_code){
+    case 5:case 6:return "DNS failure";
+    case 7:return "connection failure";
+    case 28:return "timeout";
+    case 35:case 51:case 60:return "TLS failure";
+    case 47:return "redirect failure";
+    case 127:return "curl unavailable";
+    default:return "transport failure";
+  }
+}
+static ProbeResult probe_source(const Probe *p){
+  ProbeResult r={0};Attempt a={0,0,0};int use_get=p->get;
+  for(int i=0;i<3;i++){
+    a=attempt_probe(p,use_get);r.attempts++;r.seconds+=a.seconds;
+    if(probe_ok(a)){
+      r.ok=1;r.label=r.attempts==1?"reachable":"unstable";
+      r.reason=r.attempts==1?"first attempt":"recovered";break;
+    }
+    if(!use_get&&(a.status==403||a.status==405||a.status==501)){
+      use_get=1;a=attempt_probe(p,1);r.attempts++;r.seconds+=a.seconds;
+      if(probe_ok(a)){
+        r.ok=1;r.label="unstable";r.reason="HEAD rejected; GET succeeded";break;
+      }
+    }
+    if(a.status>=400&&a.status<500&&a.status!=429)break;
+    if(i<2){
+      struct timespec delay={0,250000000L};
+      while(nanosleep(&delay,&delay)<0&&errno==EINTR){}
+    }
+  }
+  r.status=a.status;
+  if(!r.ok){
+    r.label=a.status==429?"rate-limited":a.status>=400?"http-error":"unreachable";
+    r.reason=probe_reason(a);
+  }
+  return r;
 }
 int threepm_registry_command(const char *path,const char *command,int argc,char **argv) {
   const char *where=default_path(path);
   if (load_sources(where)<0) return 1;
   if (!strcmp(command,"probe")) {
     if(argc!=1){fputs("Usage: 3pm probe SOURCE_ID|all\n",stderr);return 2;}
-    size_t checked=0,reachable=0;
+    size_t checked=0,reachable=0,unstable=0,limited=0;
     for(size_t i=0;i<source_count;i++) {
       Source *s=&sources[i];
       if(strcmp(argv[0],"all") && strcmp(argv[0],s->id))continue;
       Probe probe=probe_endpoint(s);
-      int ok=probe_source(&probe)==0;
-      printf("%-20s %s  %s\n",s->id,ok?"reachable":"failed/unverified",probe.url);
-      checked++;if(ok)reachable++;
+      ProbeResult result=probe_source(&probe);
+      printf("%-20s %-13s %s  [%s; attempts=%d; HTTP=%03d; %.2fs]\n",
+        s->id,result.label,probe.url,result.reason,result.attempts,
+        result.status,result.seconds);
+      checked++;if(result.ok){reachable++;if(!strcmp(result.label,"unstable"))unstable++;}
+      if(!strcmp(result.label,"rate-limited"))limited++;
     }
     if(!checked){fprintf(stderr,"3pm: unknown source: %s\n",argv[0]);return 2;}
-    printf("Transport probe: %zu/%zu reachable (not package-adapter status)\n",reachable,checked);
+    printf("Transport probe: %zu/%zu reachable (%zu stable, %zu unstable, %zu rate-limited, %zu other failed; not package-adapter status)\n",
+      reachable,checked,reachable-unstable,unstable,limited,checked-reachable-limited);
     return checked==reachable?0:1;
   }
 

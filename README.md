@@ -202,3 +202,7 @@ make distclean
 GNU Automake provides standard `make`, `make check`, `make install`, `make install-strip`, `make uninstall`, `make clean`, `make distclean`, and `make dist` targets. The project also supplies `make test`, `make build`, `make rebuild`, and `make print-config`.
 
 **Note:** `./autogen.sh` is needed for Git checkouts because generated Autotools files are not committed. `make dist` produces a normal release archive with its generated `./configure` included.
+
+### Probe diagnostics and intermittent connectivity
+
+`3pm probe all` now shows `reachable`, `unstable` (succeeded after retry or HEAD-to-GET fallback), `rate-limited` (persistent HTTP 429), `http-error` (other HTTP errors), or `unreachable` (transport failures). It shows the HTTP code, attempt count and elapsed transfer time for each source. It makes up to three attempts on retryable errors; a failed probe is **not** evidence that the repository is permanently offline. Probes remain separate from deterministic `make check` tests, which mock curl.
