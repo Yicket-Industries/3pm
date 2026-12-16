@@ -534,6 +534,20 @@ def self_test():
         else:
             raise AssertionError("unknown source was accepted")
 
+
+    # Exercise upstream dependency expansion with fixture metadata and caps.
+    with patch.dict(ADAPTERS, {"homebrew-core": lambda package: {
+        "source": "homebrew-core", "name": package, "version": "1.2.3"
+    }}):
+        graph = upstream_graph({
+            "source": "homebrew-core",
+            "source_dependencies": ["libevent", "ncurses"],
+            "build_dependencies": ["make"]
+        }, max_nodes=2)
+        assert len(graph["nodes"]) == 2 and graph["truncated"]
+        assert all("version_reported" in n for n in graph["nodes"])
+        assert graph["status"] == "partial"
+
     print("3PM metadata/recipe inspection tests: passed")
 
 

@@ -333,6 +333,8 @@ make -s install DESTDIR="$TMP/stage"
 test -x "$TMP/stage/usr/bin/3pm"
 test -f "$TMP/stage/usr/share/3pm/sources.tsv"
 test -f "$TMP/stage/usr/share/3pm/recipes/tmux.toml"
+test -f "$TMP/stage/usr/share/3pm/auto-recipe.py"
+python3 "$TMP/stage/usr/share/3pm/auto-recipe.py" --self-test
 "$TMP/stage/usr/bin/3pm" --sources "$TMP/stage/usr/share/3pm/sources.tsv" repos --validate | grep -q '50 total'
 make -s uninstall DESTDIR="$TMP/stage"
 test ! -e "$TMP/stage/usr/bin/3pm"
