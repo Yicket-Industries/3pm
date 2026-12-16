@@ -24,19 +24,15 @@ sudo make install
 
 By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm/sources.tsv`. You can also run `./3pm` from the source directory without installing. The default recipe directory is `./examples`; use `--recipes /path/to/recipes` or the `THREEPM_RECIPES` environment variable elsewhere.
 
-## Current commands
+## Common Commands
 
 ```text
 3pm [--recipes DIRECTORY] list
 3pm [--recipes DIRECTORY] search NAME
-3pm [--recipes DIRECTORY] source NAME
 3pm [--recipes DIRECTORY] plan NAME [NAME ...]
-3pm [--recipes DIRECTORY] fetch NAME [NAME ...]
 3pm [--recipes DIRECTORY] install NAME [NAME ...]
-3pm [--recipes DIRECTORY] verify NAME ARCHIVE_FILE
 3pm repos [linux|macos|--validate]
 3pm repo SOURCE_ID
-3pm query SOURCE_ID PACKAGE
 3pm version
 ```
 
@@ -54,66 +50,6 @@ By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm
 ```
 
 You can use `--sources /path/to/sources.tsv` or the `THREEPM_SOURCES` environment variable to point to another catalog. `make install` installs the catalog under `$(PREFIX)/share/3pm`.
-
-### Episode Two: live package metadata
-
-Queries use `wget` as an external HTTPS client (no shell evaluation of package names). Install GNU Wget before trying network lookups:
-
-```sh
-./3pm query pypi requests
-./3pm query crates-io serde
-./3pm query npm express
-./3pm query rubygems rails
-./3pm query homebrew-core wget
-./3pm query homebrew-cask firefox
-./3pm query arch-aur yay
-./3pm query arch-official tmux
-./3pm query debian tmux
-./3pm query macports tmux
-./3pm query cpan Moose
-./3pm query maven-central org.apache.commons:commons-lang3
-./3pm query conda-forge numpy
-./3pm query ubuntu tmux
-./3pm query void-packages tmux
-./3pm query spack zlib
-./3pm query gnome gtk
-./3pm query xfce xfce4-panel
-./3pm query kde plasma-desktop
-./3pm query kernel-org stable
-./3pm query kernel-org mainline
-./3pm query crux-ports tmux
-./3pm query gnu-guix tmux
-./3pm query chimera-cports tmux
-./3pm query kiss tmux
-./3pm query exherbo tmux
-./3pm query solus tmux
-./3pm query mageia tmux
-./3pm query openmandriva tmux
-./3pm query openwrt tmux
-./3pm query pkgsrc tmux
-./3pm query cachyos wget
-./3pm query endeavouros wget
-./3pm query pardus wget
-./3pm query rpmfusion wget
-./3pm query fink wget
-./3pm query rudix wget
-./3pm query luarocks wget
-./3pm query gnu-ftp make
-./3pm query pkgx-pantry gnu.org~wget
-./3pm query flakehub DeterminateSystems~flake-checker
-./3pm query nixpkgs tmux
-./3pm query gentoo app-misc~2Ftmux
-./3pm query alpine-aports tmux
-./3pm query fedora tmux
-./3pm query opensuse tmux
-./3pm query slackbuilds tmux
-./3pm query artix tmux
-./3pm query manjaro tmux
-./3pm query kali tmux
-./3pm query parrot tmux
-```
-
-All fifty sources are now marked `live` in the registry; live endpoint health still requires verification (the others remain `no` in the registry). Each query prints the upstream version and precise metadata URL for auditability. For Debian, the result is the first version listed by the Debian Sources API, which may not be the version in your preferred release. Ubuntu returns the first matching source publication in Launchpad (not necessarily the newest version for a specific Ubuntu release). Void reads the literal `version=` assignment from its upstream template without evaluating shell code; packages requiring computed versions cannot be parsed. Spack reports the first numeric version declared in its upstream Python recipe (not necessarily the highest version). GNOME and Xfce report the most recently updated upstream GitLab tag, which is not necessarily the latest stable release. GitLab and raw GitHub fetches may be subject to upstream rate limits. Ten distribution integrations use pkg.bot's search API (`/api/repos/REPOSITORY/packages?name=PACKAGE`), require an exact repository and package-slug match (ignoring similar results like `tmuxp`), and use the third-party pkg.bot JSON API, which is populated from Repology and refreshed periodically rather than on each upstream release. Results from these sources are labeled `Indexed version`, not `Latest`; they may be weeks behind or differ by distribution branch. The fixed index choices are nixpkgs unstable, Gentoo, Alpine edge, Fedora 44, openSUSE Tumbleweed, SlackBuilds, Artix, Manjaro stable, Kali rolling, and Parrot. Gentoo requires a category-encoded package slug such as `app-misc~2Ftmux`. These indexes do not provide a verified package recipe or enable installation. KDE queries target the `plasma` group on KDE Invent and return the most recently updated tag, which may be unstable. The kernel.org adapter reads its official releases.json and selects the requested release channel (`stable`, `mainline`, `linux-next`, or `longterm`); the `longterm` option returns the first longterm listing. Ten more source families (CRUX, Guix, Chimera, KISS, Exherbo, Solus, Mageia, OpenMandriva, OpenWrt and pkgsrc) use the Repology project API, which reports indexed package versions rather than directly querying each upstream repository. Their `Indexed repository` output reveals which repository/channel was selected. A query uses a Repology *project name* and selects the first matching repository-family record; it does not resolve project aliases or guarantee the newest release. Repology permits no more than one request per second and discourages bulk requests; do not run these commands in rapid-fire loops. The final 10 entries use seven additional Repology repository-family lookups (CachyOS, EndeavourOS, Pardus, RPM Fusion, Fink, Rudix, LuaRocks) plus three upstream formats. GNU FTP reads a named `.tar.gz` file from a package directory (a *listed archive*, not necessarily the latest release); pkgx reads the final entry in its sorted `versions.txt` source index; FlakeHub reads the first object in its public release-list endpoint. For pkgx and FlakeHub use `~` as a safe path separator (examples above). Sources using Repology or pkg.bot are periodically indexed, so their data may lag or omit packages. The registry flag is not a guarantee of live endpoint availability or correct per-package coverage. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `wget` executable, while the rest of the native C prototype does not.
 
 ## Package provenance
 
@@ -148,80 +84,3 @@ GNU General Public License, version 2 only (**GPL-2.0-only**). See [`LICENSE`](L
 
 ## Valve
 Please release 3 😔
-
-### Transport probe endpoint selection
-
-`3pm probe SOURCE_ID|all` checks HTTPS transport, not package metadata parsing. Manjaro now links to its official repository mirror status and Exherbo to the published arbor repository page rather than obsolete Git hosting. crates.io and npm are probed with a bounded GET request to known package metadata endpoints (`/api/v1/crates/serde` and `/express/latest` respectively), since some homepages reject automated HEAD requests. The probe prints the URL it actually checked. Probes retry twice after transient HTTP failures or connection problems, with a one-second delay; persistent failures still count as failed. Both HEAD and GET probes use the same identifying `3pm/0.2` user-agent as metadata queries (important for crates.io, which may reject requests without one). An accessible probe endpoint does **not** imply all package records are available.
-
-## Real GNU Autotools build
-
-3PM uses `configure.ac` (Autoconf) and `Makefile.am` (Automake). **The hand-written configure imitation has been removed.** Generate the genuine Autotools scripts once in a Git checkout:
-
-```sh
-./autogen.sh                 # autoreconf --install --force
-./configure --help
-./configure --prefix=/usr    # default is already /usr
-make -j4
-make check                   # or make test
-sudo make install
-```
-
-The default executable is **`/usr/bin/3pm`**. Package metadata goes to **`/usr/share/3pm/sources.tsv`**, and the program's built-in fallback directory follows Autotools' `datadir` setting.
-
-Autoconf automatically supports the standard options `--prefix`, `--exec-prefix`, `--bindir`, `--datadir`, `--program-prefix`, `--program-suffix`, `--host`, `--build` (where supported), environment overrides `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS`, and `LIBS`, as well as `--disable-dependency-tracking`. 3PM adds `--enable-debug`, `--disable-optimization`, `--enable-werror`, `--enable-hardening`, `--enable-lto`, `--enable-sanitizer=address|undefined|address,undefined`, and `--disable-tests`.
-
-```sh
-CC=clang CFLAGS='-O2 -pipe' ./configure --enable-werror --enable-lto
-make clean all
-make test
-
-# Debug build with sanitizers:
-./configure --enable-debug --enable-sanitizer=address,undefined
-make clean all
-make check
-
-# Stage files without writing to /usr:
-./configure --prefix=/usr
-make install DESTDIR=/tmp/3pm-root
-
-# Custom directories, with GNU standard behavior:
-./configure --prefix=/opt/3pm --bindir=/opt/3pm/bin
-make clean all
-make install DESTDIR=/tmp/3pm-root
-
-make install-strip
-make uninstall
-make dist
-make distcheck
-make distclean
-```
-
-GNU Automake provides standard `make`, `make check`, `make install`, `make install-strip`, `make uninstall`, `make clean`, `make distclean`, and `make dist` targets. The project also supplies `make test`, `make build`, `make rebuild`, and `make print-config`.
-
-**Note:** `./autogen.sh` is needed for Git checkouts because generated Autotools files are not committed. `make dist` produces a normal release archive with its generated `./configure` included.
-
-### Probe diagnostics and intermittent connectivity
-
-`3pm probe all` now shows `reachable`, `unstable` (succeeded after retry or HEAD-to-GET fallback), `rate-limited` (persistent HTTP 429), `http-error` (other HTTP errors), or `unreachable` (transport failures). It shows the HTTP code, attempt count and elapsed transfer time for each source. It makes up to three attempts on retryable errors; a failed probe is **not** evidence that the repository is permanently offline. Probes remain separate from deterministic `make check` tests, which mock wget.
-
-### HTTPS: GNU Wget and OpenSSL
-
-3PM now uses GNU **Wget** instead of curl for both metadata queries and repository probes. The HTTPS-only policy is enforced with `--https-only` and normal certificate verification remains active. Wget can use OpenSSL or GnuTLS as its TLS backend; to require an **OpenSSL-backed Wget**, configure with `./configure --with-openssl-wget`. 3PM does not directly link OpenSSL libraries, because Wget performs TLS. On macOS, install GNU Wget (e.g. via Homebrew); on LFS, compile GNU Wget with HTTPS support and a trusted CA bundle. Update generated Autotools files after pulling using `./autogen.sh && ./configure && make`.
-
-GNU Guix's curated source URL follows its upstream migration from Savannah to [Codeberg](https://codeberg.org/guix/guix). The `gnu-guix` package-query adapter remains unchanged; the URL update affects source metadata and HTTPS transport probes. A successful probe indicates transport availability, not package adapter correctness.
-
-## Experimental source build installer
-
-`3pm plan NAME` retains the existing JSON-only dependency plan. `3pm fetch NAME` downloads each source archive using GNU Wget over HTTPS and checks its pinned SHA-256 before accepting it. `3pm install NAME` additionally extracts, compiles, and installs each dependency **in topological order**. The default prefix is `~/.local/3pm`, not `/usr`, and all changes require interactive confirmation unless `--yes` is supplied explicitly for scripting.
-
-```sh
-./3pm plan tmux
-./3pm fetch tmux
-./3pm install tmux
-./3pm --prefix /opt/3pm install tmux
-./3pm --yes --prefix /tmp/3pm-sandbox install your-package
-```
-
-Automatic build systems: Autotools, GNU Make, CMake, Meson, Cargo. Manual recipes are intentionally rejected. Downloads live in `~/.cache/3pm/archives`, and builds in `~/.cache/3pm/build`. Verify recipe hashes before use: **the included example recipes are not yet verified as install-ready.** Builds execute third-party source code and are not sandboxed. There is no transactional rollback, file ownership database, installed-state tracking or conflict resolution yet. Do not use an elevated-privilege prefix with untrusted recipes.
-
-Installing via `make install` now also installs the bundled recipe examples to `$(datadir)/3pm/recipes` (normally `/usr/share/3pm/recipes`), enabling the packaged executable to locate recipes outside the source checkout. Explicit `--recipes` and `THREEPM_RECIPES` still override this behavior.
