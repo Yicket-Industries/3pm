@@ -341,6 +341,33 @@ static int ftp_archive_version(const char *data,const char *package,char *out,si
  }
  return -1;
 }
+/* pkg.bot /packages?name= returns data[] with partial name matches.
+   Only accept an exact repository ID AND package slug, never the first hit. */
+static const char *pkg_bot_exact(const char *data,const char *repo,
+                                 const char *package){
+ const char *arr=member(data,"data");
+ const char *p=arr?white(arr):NULL;
+ if(!p || *p!='[')return NULL;
+ p=white(p+1);
+ while(*p && *p!=']'){
+   if(*p!='{')return NULL;
+   const char *rp=member(p,"repo"),*sp=member(p,"slug"),*vp=member(p,"version");
+   char candidate_repo[128],candidate_slug[256],candidate_version[256];
+   if(rp && sp && vp &&
+      extract_string(rp,candidate_repo,sizeof(candidate_repo))==0 &&
+      extract_string(sp,candidate_slug,sizeof(candidate_slug))==0 &&
+      extract_string(vp,candidate_version,sizeof(candidate_version))==0 &&
+      !strcmp(repo,candidate_repo) && !strcmp(package,candidate_slug)){
+     return vp;
+   }
+   const char *next=skip_value(p,0);
+   if(!next)return NULL;
+   p=white(next);
+   if(*p==',')p=white(p+1);
+   else if(*p!=']')return NULL;
+ }
+ return NULL;
+}
 int threepm_remote_query(const char *registry_path,const char *source,const char *package){
  int supported=threepm_registry_supports_metadata(registry_path,source);
  if(supported<0)return 1;
@@ -352,6 +379,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
    fprintf(stderr,"3pm: '%s' has no live metadata adapter yet\n",source);return 2;
  }
  const char *rep_family=repology_family(source);
+ const int pkg_bot=strncmp(a->base,"https://pkg.bot/api/repos/",26)==0;
  char url[1500];
  int len=-1;
  if(!strcmp(source,"kernel-org")){
@@ -393,30 +421,39 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
      fputs("3pm: invalid package name (alphanumerics, dots, _ and - only)\n",stderr);
      return 2;
    }
-   len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
+   if(pkg_bot)len=snprintf(url,sizeof(url),"%spackages?name=%s",a->base,package);
+   else len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
  }
  if(len<0||(size_t)len>=sizeof(url))return 2;
  char *data=NULL;
  if(fetch_https(url,&data)<0)return 1;
  const char *obj=data;
  if(a->container)obj=lookup_container(obj,a->container);
- const int pkg_bot=strncmp(a->base,"https://pkg.bot/api/repos/",26)==0;
  const int gitlab_tags=(!strcmp(source,"gnome") || !strcmp(source,"xfce") || !strcmp(source,"kde"));
  if(gitlab_tags)obj=first_array_object(data);
  if(!strcmp(source,"flakehub"))obj=first_array_object(data);
  if(pkg_bot){
-   const char *repo_field=member(data,"repo"),*slug_field=member(data,"slug");
-   char actual_repo[128],actual_slug[256],expected_repo[128];
-   const char *start=a->base+26;size_t n=strlen(start);
-   if(n<2 || n>=sizeof(expected_repo)){free(data);return 1;}
-   memcpy(expected_repo,start,n-1);expected_repo[n-1]=0;
-   if(!repo_field || !slug_field ||
-      extract_string(repo_field,actual_repo,sizeof(actual_repo))<0 ||
-      extract_string(slug_field,actual_slug,sizeof(actual_slug))<0 ||
-      strcmp(actual_repo,expected_repo) || strcmp(actual_slug,package)){
-     fprintf(stderr,"3pm: package identity mismatch from index: %s\n",url);
+   const char *start=a->base+26;
+   size_t n=strlen(start);
+   char expected_repo[128];
+   if(n<2 || n>=sizeof(expected_repo) || start[n-1]!='/'){
      free(data);return 1;
    }
+   memcpy(expected_repo,start,n-1);expected_repo[n-1]=0;
+   const char *exact=pkg_bot_exact(data,expected_repo,package);
+   if(!exact){
+     fprintf(stderr,"3pm: exact package '%s' not found in %s index\n",package,expected_repo);
+     free(data);return 1;
+   }
+   obj=NULL; /* pkg.bot has no single-object version at the response root. */
+   /* Parse the matched version without traversing unrelated search results. */
+   char matched_version[256];
+   if(extract_string(exact,matched_version,sizeof(matched_version))<0){
+     free(data);return 1;
+   }
+   printf("Source: %s\nPackage: %s\nIndexed version: %s\nMetadata: %s\nMode: metadata-only; no install\n",
+          source,package,matched_version,url);
+   free(data);return 0;
  }
  if(!strcmp(source,"kernel-org")){
    const char *arr=member(data,"releases");
