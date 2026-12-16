@@ -32,7 +32,7 @@ typedef struct {
   char source_repo[MAX_NAME], origin[MAX_VALUE], archive[MAX_VALUE], hash[65];
   char build_system[MAX_NAME], recipe_hash[65], path[PATH_SIZE];
   char binary_url[MAX_VALUE], binary_hash[65], binary_os[MAX_NAME], binary_arch[MAX_NAME];
-  int revision, runtime_count, build_count, configure_arg_count;
+  int revision, runtime_count, build_count, configure_arg_count, review_state;
   char configure_args[MAX_DEPENDENCIES][MAX_NAME];
   char runtime[MAX_DEPENDENCIES][MAX_NAME], build[MAX_DEPENDENCIES][MAX_NAME];
   int state;
@@ -179,6 +179,13 @@ static int read_recipe(const char *path,Package *p) {
       else if(!strcmp(key,"version")){dst=p->version;capacity=sizeof(p->version);}
     }else if(!strcmp(section,"recipe")){
       if(!strcmp(key,"repository")){dst=p->recipe_repo;capacity=sizeof(p->recipe_repo);}
+      else if(!strcmp(key,"reviewed")){
+        char *end=trim(value);
+        if(!strncmp(end,"true",4) && (!end[4] || end[4]=='#'))p->review_state=1;
+        else if(!strncmp(end,"false",5) && (!end[5] || end[5]=='#'))p->review_state=-1;
+        else {result=fail("invalid recipe.reviewed boolean");break;}
+        continue;
+      }
       else if(!strcmp(key,"revision")) {
         char *end;errno=0;long n=strtol(value,&end,10);
         end=trim(end);
@@ -439,6 +446,15 @@ int main(int argc,char **argv) {
       int index=lookup(argv[i]);
       if(index<0){fprintf(stderr,"3pm: unknown package: %s\n",argv[i]);return 1;}
       if(visit(index)<0){fprintf(stderr,"3pm: %s\n",error_message);return 1;}
+    }
+    if(!strcmp(cmd,"install")){
+      for(int k=0;k<ordered_count;k++){
+        Package *p=&packages[ordered[k]];
+        if(p->review_state<0){
+          fprintf(stderr,"3pm: %s is an unreviewed generated recipe; inspect its analysis, resolve dependencies, and set recipe.reviewed = true before installation\n",p->name);
+          return 1;
+        }
+      }
     }
     if(strcmp(cmd,"plan")){
       char destination[PATH_SIZE];

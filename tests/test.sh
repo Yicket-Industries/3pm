@@ -540,4 +540,18 @@ SH
   test ! -e "$TMP/elf-prefix/bin/elfcheck"
 fi
 
+
+# Unreviewed generated recipes must never be executed.
+mkdir -p "$TMP/unreviewed"
+sed '/^revision = 1$/a\
+reviewed = false' "$TMP/fixture-recipes/demo.toml" > "$TMP/unreviewed/demo.toml"
+if HOME="$TMP/home" "$BINARY" --yes --recipes "$TMP/unreviewed" \
+    --prefix "$TMP/unreviewed-prefix" install demo > "$TMP/unreviewed.log" 2>&1; then
+  echo "unreviewed generated recipe was installed" >&2; exit 1
+fi
+grep -Fq 'unreviewed generated recipe' "$TMP/unreviewed.log"
+test ! -e "$TMP/unreviewed-prefix/bin/demo"
+sed 's/reviewed = false/reviewed = true/' "$TMP/unreviewed/demo.toml" > "$TMP/unreviewed/approved.toml"
+rm "$TMP/unreviewed/demo.toml"
+"$BINARY" --recipes "$TMP/unreviewed" plan demo > /dev/null
 echo '3PM C tests: passed'

@@ -35,7 +35,7 @@ By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm
 ./3pm draft pypi requests --output-dir ./drafts
 ```
 
-This downloads the source archive, computes SHA-256 and writes a TOML draft. GNU FTP recipes infer a build system by checking archive member names (no extraction or execution). PyPI recipes default to `manual` because their Python build/install lifecycle is not yet implemented. Generated dependencies are placeholders; review the upstream source and recipe before building. This is **not** automatic installation from all 50 sources, and metadata/checksums alone do not prove upstream authenticity. The generator requires Python 3.9+ and network access.
+This downloads the source archive, computes SHA-256 and writes a TOML draft. GNU FTP recipes infer a build system by checking archive member names (no extraction or execution). PyPI recipes default to `manual` because their Python build/install lifecycle is not yet implemented. Generated dependencies are placeholders; review the upstream source and recipe before building. Drafts explicitly set `reviewed = false`, and `3pm install` refuses to execute them until you check the adjacent `.analysis.json`, resolve dependencies, and change the flag to `true`. This is **not** automatic installation from all 50 sources, and metadata/checksums alone do not prove upstream authenticity. The generator requires Python 3.9+ and network access.
 
 ## Current commands
 

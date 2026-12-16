@@ -254,6 +254,7 @@ def render(d, info, status):
         "[recipe]",
         'repository = "3pm-generated-draft"',
         "revision = 1",
+        "reviewed = false",
         "[source]",
         f"repository = {q(d['source'])}",
         f"origin = {q(d['origin'])}",
