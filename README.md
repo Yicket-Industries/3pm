@@ -149,3 +149,7 @@ GNU General Public License, version 2 only (**GPL-2.0-only**). See [`LICENSE`](L
 
 ## Valve
 Please release 3 😔
+
+### Transport probe endpoint selection
+
+`3pm probe SOURCE_ID|all` checks HTTPS transport, not package metadata parsing. Manjaro now links to its official repository mirror status and Exherbo to the published arbor repository page rather than obsolete Git hosting. crates.io and npm are probed with a bounded GET request to known package metadata endpoints (`/api/v1/crates/serde` and `/express/latest` respectively), since some homepages reject automated HEAD requests. The probe prints the URL it actually checked. An accessible probe endpoint does **not** imply all package records are available.
