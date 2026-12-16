@@ -1,12 +1,12 @@
 # 3PM source catalog: id	platform	kind	https_url	metadata_format	state	live?
-arch-official	linux	distro	https://gitlab.archlinux.org/archlinux/packaging/packages	arch-pkgbuild	catalog	no
-arch-aur	linux	community	https://aur.archlinux.org	arch-pkgbuild	catalog	no
+arch-official	linux	distro	https://gitlab.archlinux.org/archlinux/packaging/packages	arch-pkgbuild	metadata	live
+arch-aur	linux	community	https://aur.archlinux.org	arch-pkgbuild	metadata	live
 nixpkgs	linux	distro	https://github.com/NixOS/nixpkgs	nix-expression	catalog	no
 gentoo	linux	distro	https://github.com/gentoo/gentoo	ebuild	catalog	no
 alpine-aports	linux	distro	https://gitlab.alpinelinux.org/alpine/aports	apkbuild	catalog	no
 void-packages	linux	distro	https://github.com/void-linux/void-packages	xbps-template	catalog	no
 fedora	linux	distro	https://src.fedoraproject.org	rpm-spec	catalog	no
-debian	linux	distro	https://sources.debian.org	debian-source	catalog	no
+debian	linux	distro	https://sources.debian.org	debian-source	metadata	live
 ubuntu	linux	distro	https://launchpad.net/ubuntu/+source	debian-source	catalog	no
 opensuse	linux	distro	https://build.opensuse.org	rpm-spec	catalog	no
 slackbuilds	linux	community	https://slackbuilds.org	slackbuild	catalog	no
