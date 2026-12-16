@@ -9,6 +9,7 @@ import hashlib
 from html.parser import HTMLParser
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -22,7 +23,22 @@ IDENTITY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,119}$")
 SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 NATIVE_ADAPTERS = {"gnu-ftp", "pypi", "crates-io", "homebrew-core"}
 BUILD_FILES = ("configure", "CMakeLists.txt", "meson.build", "Cargo.toml", "Makefile")
-DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "registry" / "sources.tsv"
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+def default_catalog():
+    env = os.environ.get("THREEPM_SOURCES")
+    if env:
+        return Path(env)
+    for path in (SCRIPT_DIR.parent / "registry" / "sources.tsv",
+                 SCRIPT_DIR / "sources.tsv",
+                 Path("/usr/share/3pm/sources.tsv")):
+        if path.is_file():
+            return path
+    return SCRIPT_DIR.parent / "registry" / "sources.tsv"
+
+
+DEFAULT_CATALOG = default_catalog()
 
 
 class Links(HTMLParser):
@@ -109,8 +125,9 @@ def crates_source(name):
     dep_endpoint = f"https://crates.io/api/v1/crates/{quote(name)}/{quote(version)}/dependencies"
     dependencies = json.loads(fetch(dep_endpoint)).get("dependencies", [])
     archive = f"https://static.crates.io/crates/{quote(name)}/{quote(name)}-{quote(version)}.crate"
+    selected = next((v for v in data.get("versions", []) if v.get("num") == version), {})
     return {"name": name, "version": version, "origin": f"https://crates.io/crates/{quote(name)}",
-            "archive": archive, "sha256": None, "source": "crates-io",
+            "archive": archive, "sha256": selected.get("checksum"), "source": "crates-io",
             "source_dependencies": [
                 {"name": d.get("crate_id"), "requirement": d.get("req"),
                  "kind": d.get("kind"), "optional": d.get("optional"),
@@ -237,7 +254,26 @@ def inspect(archive):
     }[system]
     if system == "cargo" and "Cargo.lock" not in candidates:
         indicators.append("Cargo.lock absent (current --locked installer may fail)")
+    toolchain = []
+    autotools = candidates.get("configure.ac", candidates.get("configure.in", ""))
+    cmake = candidates.get("CMakeLists.txt", "")
+    meson = candidates.get("meson.build", "")
+    if "AC_PROG_CC" in autotools or system == "autotools":
+        toolchain.append("C compiler (CC)")
+    if "AC_PROG_CXX" in autotools or re.search(r"\\bCXX\\b", cmake):
+        toolchain.append("C++ compiler (CXX)")
+    if system == "cmake" and not toolchain:
+        toolchain.append("CMake-selected compiler (language unknown)")
+    if system == "meson":
+        for language in ("c", "cpp", "rust", "fortran"):
+            if re.search(r"[\\'\\\"]" + language + r"[\\'\\\"]", meson):
+                toolchain.append(f"Meson {language} compiler")
+    if system == "cargo":
+        toolchain.append("Rust compiler (rustc/cargo)")
+    if system == "make" and not toolchain:
+        toolchain.append("Makefile-selected toolchain (not statically verified)")
     return {"system": system, "build_files": sorted(candidates),
+            "toolchain": toolchain,
             "dependency_indicators": sorted(set(indicators)),
             "commands": commands}
 
@@ -303,7 +339,7 @@ def produce(source, name, output, sources_path):
     report = {
         "source": source, "name": name, "version": result["version"],
         "archive": result["archive"], "sha256": result["sha256"],
-        "upstream_sha256_provided": source in ("pypi", "homebrew-core"),
+        "upstream_sha256_provided": source in ("pypi", "homebrew-core", "crates-io"),
         "upstream_dependencies": result.get("source_dependencies", []),
         "upstream_build_dependencies": result.get("build_dependencies", []),
         "source_inspection": inspection,
