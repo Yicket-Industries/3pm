@@ -215,16 +215,14 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
      fputs("3pm: invalid package name (alphanumerics, dots, _ and - only)\n",stderr);
      return 2;
    }
-   if(!strcmp(source,"void-packages"))
-     len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
-   else len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
+   len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
  }
  if(len<0||(size_t)len>=sizeof(url))return 2;
  char *data=NULL;
  if(fetch_https(url,&data)<0)return 1;
  const char *obj=data;
  if(a->container)obj=lookup_container(obj,a->container);
- const char *field=obj?member(obj,a->field):NULL;
+ const char *field=(obj && a->field)?member(obj,a->field):NULL;
  char version[256];
  int ok=!strcmp(source,"void-packages") ? extract_shell_version(data,"version",version,sizeof(version))==0 : (field && extract_string(field,version,sizeof(version))==0);
  if(!ok){fprintf(stderr,"3pm: unable to parse version field from %s\n",url);free(data);return 1;}
