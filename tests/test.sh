@@ -127,6 +127,8 @@ case "$url" in
   'https://pkg.bot/api/repos/manjaro_stable/tmux') printf '%b' '{"repo":"manjaro_stable","slug":"tmux","version":"3.6a"}' ;;
   'https://pkg.bot/api/repos/kali_rolling/tmux') printf '%b' '{"repo":"kali_rolling","slug":"tmux","version":"3.6a"}' ;;
   'https://pkg.bot/api/repos/parrot/tmux') printf '%b' '{"repo":"parrot","slug":"tmux","version":"3.6a"}' ;;
+  'https://invent.kde.org/api/v4/projects/plasma%2Fplasma-desktop/repository/tags?per_page=1&order_by=updated&sort=desc') printf '%s' '[{"name":"6.6.2"}]' ;;
+  'https://www.kernel.org/releases.json') printf '%s' '{"releases":[{"moniker":"mainline","version":"7.4-rc7"},{"moniker":"stable","version":"7.3.9"},{"moniker":"longterm","version":"6.18.68"}],"latest_stable":{"version":"7.3.9"}}' ;;
   'https://aur.archlinux.org') exit 0 ;;
   *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
@@ -167,4 +169,7 @@ if PATH="$TMP/bin:$PATH" "$BINARY" query pkgsrc tmux >/dev/null 2>&1; then
   echo 'catalog-only source accepted' >&2; exit 1
 fi
 PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
+PATH="$TMP/bin:$PATH" "$BINARY" query kde plasma-desktop | grep -Fqx 'Recently updated tag: 6.6.2'
+PATH="$TMP/bin:$PATH" "$BINARY" query kernel-org stable | grep -Fqx 'Latest: 7.3.9'
+PATH="$TMP/bin:$PATH" "$BINARY" query kernel-org mainline | grep -Fqx 'Latest: 7.4-rc7'
 echo '3PM C tests: passed'
