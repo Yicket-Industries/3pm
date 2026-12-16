@@ -260,13 +260,13 @@ def inspect(archive):
     meson = candidates.get("meson.build", "")
     if "AC_PROG_CC" in autotools or system == "autotools":
         toolchain.append("C compiler (CC)")
-    if "AC_PROG_CXX" in autotools or re.search(r"\\bCXX\\b", cmake):
+    if "AC_PROG_CXX" in autotools or "CXX" in cmake:
         toolchain.append("C++ compiler (CXX)")
     if system == "cmake" and not toolchain:
         toolchain.append("CMake-selected compiler (language unknown)")
     if system == "meson":
         for language in ("c", "cpp", "rust", "fortran"):
-            if re.search(r"[\\'\\\"]" + language + r"[\\'\\\"]", meson):
+            if ("\'" + language + "\'") in meson or ('"' + language + '"') in meson:
                 toolchain.append(f"Meson {language} compiler")
     if system == "cargo":
         toolchain.append("Rust compiler (rustc/cargo)")
