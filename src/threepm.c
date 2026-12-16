@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #ifndef THREEPM_BUILD_VERSION
 #error "THREEPM_BUILD_VERSION must be provided by the build system"
