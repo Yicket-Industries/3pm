@@ -23,6 +23,7 @@ typedef struct {
   char name[MAX_NAME], version[MAX_NAME], recipe_repo[MAX_NAME];
   char source_repo[MAX_NAME], origin[MAX_VALUE], archive[MAX_VALUE], hash[65];
   char build_system[MAX_NAME], recipe_hash[65], path[PATH_SIZE];
+  char binary_url[MAX_VALUE], binary_hash[65], binary_os[MAX_NAME], binary_arch[MAX_NAME];
   int revision, runtime_count, build_count;
   char runtime[MAX_DEPENDENCIES][MAX_NAME], build[MAX_DEPENDENCIES][MAX_NAME];
   int state;
@@ -125,7 +126,7 @@ static int read_recipe(const char *path,Package *p) {
       char *rest=trim(end+1);
       if(*rest && *rest!='#'){result=fail("%s:%d: invalid section suffix",path,line);break;}
       if(strcmp(section,"package") && strcmp(section,"recipe") && strcmp(section,"source") &&
-         strcmp(section,"dependencies") && strcmp(section,"build")){
+         strcmp(section,"dependencies") && strcmp(section,"build") && strcmp(section,"binary")){
         result=fail("%s:%d: unsupported section: %s",path,line,section);break;
       }
       continue;
@@ -150,6 +151,11 @@ static int read_recipe(const char *path,Package *p) {
       else if(!strcmp(key,"origin")){dst=p->origin;capacity=sizeof(p->origin);}
       else if(!strcmp(key,"archive")){dst=p->archive;capacity=sizeof(p->archive);}
       else if(!strcmp(key,"sha256")){dst=p->hash;capacity=sizeof(p->hash);}
+    }else if(!strcmp(section,"binary")){
+      if(!strcmp(key,"url")){dst=p->binary_url;capacity=sizeof(p->binary_url);}
+      else if(!strcmp(key,"sha256")){dst=p->binary_hash;capacity=sizeof(p->binary_hash);}
+      else if(!strcmp(key,"os")){dst=p->binary_os;capacity=sizeof(p->binary_os);}
+      else if(!strcmp(key,"arch")){dst=p->binary_arch;capacity=sizeof(p->binary_arch);}
     }else if(!strcmp(section,"dependencies")){
       if(!strcmp(key,"runtime"))result=array(value,p->runtime,&p->runtime_count);
       else if(!strcmp(key,"build"))result=array(value,p->build,&p->build_count);
@@ -172,6 +178,12 @@ static int read_recipe(const char *path,Package *p) {
   if(strcmp(p->build_system,"manual")&&strcmp(p->build_system,"autotools")&&
      strcmp(p->build_system,"cmake")&&strcmp(p->build_system,"meson")&&
      strcmp(p->build_system,"cargo")&&strcmp(p->build_system,"make"))return fail("unsupported build system: %s",p->build_system);
+  if(p->binary_url[0]||p->binary_hash[0]||p->binary_os[0]||p->binary_arch[0]){
+    if(!url_ok(p->binary_url)||!hash_ok(p->binary_hash)||
+       !valid_name(p->binary_os)||!valid_name(p->binary_arch))
+      return fail("invalid binary provenance in %s",path);
+    for(int i=0;i<64;i++)p->binary_hash[i]=(char)tolower((unsigned char)p->binary_hash[i]);
+  }
   for(int i=0;i<64;i++)p->hash[i]=(char)tolower((unsigned char)p->hash[i]);
   if(sha256_file(path,p->recipe_hash)<0)return fail("cannot hash recipe %s",path);
   return 0;
@@ -273,10 +285,12 @@ int main(int argc,char **argv) {
   }
   const char *sources_path=NULL;
   const char *prefix=NULL;
-  int yes=0;
+  int yes=0,verbose=0,source_only=0;
   int pos=1;
   while(pos<argc){
     if(!strcmp(argv[pos],"--yes")){yes=1;pos++;continue;}
+    if(!strcmp(argv[pos],"--verbose")){verbose=1;pos++;continue;}
+    if(!strcmp(argv[pos],"--source-only")){source_only=1;pos++;continue;}
     if(strcmp(argv[pos],"--recipes")&&strcmp(argv[pos],"--sources")&&
        strcmp(argv[pos],"--prefix"))break;
     if(pos+1>=argc){fputs("3pm: missing option value\n",stderr);return 2;}
@@ -341,9 +355,10 @@ int main(int argc,char **argv) {
       if(!items){perror("3pm: calloc");return 1;}
       for(int i=0;i<ordered_count;i++){
         Package *p=&packages[ordered[i]];
-        items[i]=(InstallItem){p->name,p->version,p->archive,p->hash,p->build_system};
+        items[i]=(InstallItem){p->name,p->version,p->archive,p->hash,p->build_system,p->recipe_hash,
+          p->binary_url,p->binary_hash,p->binary_os,p->binary_arch};
       }
-      int status=threepm_execute(items,(size_t)ordered_count,prefix,!strcmp(cmd,"fetch"),yes);
+      int status=threepm_execute(items,(size_t)ordered_count,prefix,!strcmp(cmd,"fetch"),yes,verbose,source_only);
       free(items);return status;
     }
     puts("{\n  \"mode\": \"dry-run\",\n  \"action\": \"install\",\n  \"install_enabled\": false,\n  \"packages\": [");
