@@ -307,6 +307,59 @@ def render(d, info, status):
     ])
 
 
+def upstream_graph(root, max_nodes=10):
+    """Bounded direct-dependency graph for APIs exposing machine-readable edges.
+
+    These are upstream ecosystem edges, NOT a validated native 3PM DAG.
+    Optional/conditional dependencies remain explicitly unresolved.
+    """
+    source = root["source"]
+    if source not in ("homebrew-core", "crates-io"):
+        return {"status": "unavailable", "nodes": [], "truncated": False,
+                "notes": ["source does not expose a compatible native dependency graph"]}
+    seeds = []
+    if source == "homebrew-core":
+        for name in root.get("source_dependencies", []):
+            seeds.append({"name": name, "kind": "runtime"})
+        for name in root.get("build_dependencies", []):
+            seeds.append({"name": name, "kind": "build"})
+    else:
+        for dependency in root.get("source_dependencies", []):
+            name = dependency.get("name")
+            if name:
+                seeds.append({"name": name,
+                              "kind": dependency.get("kind") or "normal",
+                              "requirement": dependency.get("requirement"),
+                              "optional": bool(dependency.get("optional")),
+                              "target": dependency.get("target")})
+    nodes = []
+    seen = set()
+    truncated = False
+    for edge in seeds:
+        name = edge["name"]
+        if name in seen:
+            continue
+        seen.add(name)
+        if len(nodes) >= max_nodes:
+            truncated = True
+            break
+        item = {"name": name, "edge": edge, "status": "unresolved"}
+        if not IDENTITY.fullmatch(name):
+            item["error"] = "unsupported upstream dependency identity"
+        else:
+            try:
+                child = ADAPTERS[source](name)
+                item["version_reported"] = child["version"]
+                item["source"] = child["source"]
+                item["status"] = "upstream metadata found; native mapping unverified"
+            except (OSError, ValueError, KeyError, TypeError, TimeoutError) as exc:
+                item["error"] = str(exc)[:240]
+        nodes.append(item)
+    return {"status": "partial", "nodes": nodes, "truncated": truncated,
+            "notes": ["version ranges, features, targets and native mapping are not resolved",
+                      "this graph must not drive 3PM native installation automatically"]}
+
+
 def metadata_only(source, name, output, sources_path):
     """Bridge other registered sources through 3PM's existing 50 query adapters.
 
@@ -371,6 +424,7 @@ def produce(source, name, output, sources_path):
         raise FileExistsError("output already exists; refusing to overwrite")
     result["sha256"] = download(result["archive"], archive, result["sha256"])
     inspection = inspect(archive)
+    graph = upstream_graph(result)
     # These upstream dependencies are evidence, not automatically compatible 3PM recipes.
     # The native resolver requires exact package identities and a validated DAG.
     native_resolved = False
@@ -387,6 +441,7 @@ def produce(source, name, output, sources_path):
         "upstream_sha256_provided": source in ("pypi", "homebrew-core", "crates-io"),
         "upstream_dependencies": result.get("source_dependencies", []),
         "upstream_build_dependencies": result.get("build_dependencies", []),
+        "upstream_dependency_graph": graph,
         "source_inspection": inspection,
         "native_dependency_resolution": "unresolved" if not native_resolved else "resolved",
         "unresolved": missing + inspection["dependency_indicators"],
