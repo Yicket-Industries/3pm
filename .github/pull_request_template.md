@@ -1,23 +1,19 @@
 ## Summary
-<!-- What does this change and why? -->
-
-## Target channel
-- [ ] experimental
-- [ ] development
-- [ ] alpha
-- [ ] nightly
-- [ ] beta
-- [ ] main
-- [ ] special-purpose branch
+<!-- What problem does this PR solve? What changed? -->
 
 ## Testing
-- [ ] Linux CI / local build
-- [ ] macOS CI / local build (mac-ci or macos-spc)
-- [ ] Security / archive safety considered
-- [ ] Documentation updated as needed
+<!-- Commands run, OS tested, results, or why testing wasn't possible. -->
 
-## Risks / known limitations
-<!-- What remains incomplete? -->
+## AI-generated code disclosure
+<!-- Required. Select one and complete the details when applicable. -->
+- [ ] No AI-generated code is included in this PR.
+- [ ] This PR includes AI-generated code, disclosed below.
 
-## Promotion readiness
-<!-- Evidence this is mature enough for the target branch -->
+**AI tool/model used (if known):**
+
+**Files or portions generated:**
+
+**Manual review, changes, and tests performed:**
+
+## Known limitations / risks
+<!-- Relevant compatibility, security, or incomplete behavior. -->
