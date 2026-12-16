@@ -73,24 +73,27 @@ grep -q '50 total (35 linux, 15 macos)' "$TMP/sources.txt"
 "$BINARY" repos macos > "$TMP/macos.txt"
 test "$(grep -c '^.* linux ' "$TMP/linux.txt")" -eq 35
 test "$(grep -c '^.* macos ' "$TMP/macos.txt")" -eq 15
-"$BINARY" repo arch-aur | grep -q 'Metadata format: arch-pkgbuild'
-"$BINARY" repo homebrew-core | grep -q 'Platform: macos'
-"$BINARY" repo homebrew-core | grep -q 'Integration: catalog (not live)'
+"$BINARY" repo arch-aur | grep -q 'Live?: no'
+"$BINARY" repo homebrew-core | grep -q 'Live?: yes'
+"$BINARY" repo homebrew-core | grep -q 'Integration: metadata'
 if "$BINARY" repo missing-source >/dev/null 2>&1; then
   echo 'expected unknown source failure' >&2; exit 1
 fi
-# Fail closed on malformed metadata, duplicate identities, or insecure transport.
-printf 'broken\tlinux\tdistro\thttp://example.com\tpkgbuild\tcatalog\n' > "$TMP/invalid.tsv"
+# Fail closed on malformed metadata, duplicate identities, insecure transport, inconsistent live status.
+printf 'broken\tlinux\tdistro\thttp://example.com\tpkgbuild\tcatalog\tno\n' > "$TMP/invalid.tsv"
 if "$BINARY" --sources "$TMP/invalid.tsv" repos --validate >/dev/null 2>&1; then
   echo 'expected invalid source URL failure' >&2; exit 1
 fi
-printf 'same\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\nsame\tmacos\tdistro\thttps://example.org\tpkgbuild\tcatalog\n' > "$TMP/duplicate.tsv"
+printf 'same\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\tno\nsame\tmacos\tdistro\thttps://example.org\tpkgbuild\tcatalog\tno\n' > "$TMP/duplicate.tsv"
 if "$BINARY" --sources "$TMP/duplicate.tsv" repos --validate >/dev/null 2>&1; then
   echo 'expected duplicate source failure' >&2; exit 1
 fi
+printf 'inconsistent\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\tyes\n' > "$TMP/inconsistent.tsv"
+if "$BINARY" --sources "$TMP/inconsistent.tsv" repos --validate >/dev/null 2>&1; then
+  echo 'expected inconsistent live status failure' >&2; exit 1
+fi
 
-
-# Network adapter tests use a deterministic fake curl; CI never needs live internet.
+# Network adapters are tested with deterministic fake curl rather than live network.
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/curl" <<'SH'
 #!/bin/sh
@@ -112,18 +115,12 @@ case "$url" in
 esac
 SH
 chmod +x "$TMP/bin/curl"
-PATH="$TMP/bin:$PATH" "$BINARY" query pypi requests | grep -q '^Latest: 2.32.5
-
-PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228
-
-PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0
-
-PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2
-
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0
-
-PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0
-
+PATH="$TMP/bin:$PATH" "$BINARY" query pypi requests | grep -q '^Latest: 2.32.5$'
+PATH="$TMP/bin:$PATH" "$BINARY" query crates-io serde | grep -q '^Latest: 1.0.228$'
+PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
+PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
+PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
+PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
 if PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur tmux >/dev/null 2>&1; then
   echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
 fi
