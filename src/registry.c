@@ -90,7 +90,11 @@ static const char *default_path(const char *path) {
   if (env && *env)return env;
   FILE *fp=fopen("./registry/sources.tsv","r");
   if (fp) {fclose(fp);return "./registry/sources.tsv";}
-  return "/usr/local/share/3pm/sources.tsv";
+#ifdef THREEPM_DEFAULT_SOURCES
+  return THREEPM_DEFAULT_SOURCES;
+#else
+  return "/usr/share/3pm/sources.tsv";
+#endif
 }
 int threepm_registry_supports_metadata(const char *path, const char *source) {
   if (load_sources(default_path(path))<0) return -1;

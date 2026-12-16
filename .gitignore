@@ -1,3 +1,4 @@
 /3pm
 *.o
 .DS_Store
+/config.mk

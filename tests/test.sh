@@ -255,4 +255,16 @@ for source in manjaro exherbo crates-io npm; do
 done
 PATH="$TMP/bin:$PATH" "$BINARY" probe npm | grep -Fq 'https://registry.npmjs.org/express/latest'
 PATH="$TMP/bin:$PATH" "$BINARY" probe crates-io | grep -Fq 'https://crates.io/api/v1/crates/serde'
+# The default executable destination must be /usr/bin/3pm.
+grep -Fq 'PREFIX ?= /usr' Makefile
+grep -Fq 'BINDIR ?= $(PREFIX)/bin' Makefile
+grep -q 'THREEPM_DEFAULT_SOURCES' Makefile
+# Verify DESTDIR staging without writing to the host system.
+make -s install DESTDIR="$TMP/stage"
+test -x "$TMP/stage/usr/bin/3pm"
+test -f "$TMP/stage/usr/share/3pm/sources.tsv"
+"$TMP/stage/usr/bin/3pm" --sources "$TMP/stage/usr/share/3pm/sources.tsv" repos --validate | grep -q '50 total'
+make -s uninstall DESTDIR="$TMP/stage"
+test ! -e "$TMP/stage/usr/bin/3pm"
+
 echo '3PM C tests: passed'

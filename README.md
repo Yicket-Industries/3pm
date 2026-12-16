@@ -22,10 +22,10 @@ make test
 Install the executable if desired:
 
 ```sh
-sudo make install PREFIX=/usr/local
+sudo make install
 ```
 
-Use `make install PREFIX=/usr` on an LFS system when appropriate. You can also run `./3pm` from the source directory without installing. The default recipe directory is `./examples`; use `--recipes /path/to/recipes` or the `THREEPM_RECIPES` environment variable elsewhere.
+By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm/sources.tsv`. You can also run `./3pm` from the source directory without installing. The default recipe directory is `./examples`; use `--recipes /path/to/recipes` or the `THREEPM_RECIPES` environment variable elsewhere.
 
 ## Current commands
 
@@ -153,3 +153,42 @@ Please release 3 😔
 ### Transport probe endpoint selection
 
 `3pm probe SOURCE_ID|all` checks HTTPS transport, not package metadata parsing. Manjaro now links to its official repository mirror status and Exherbo to the published arbor repository page rather than obsolete Git hosting. crates.io and npm are probed with a bounded GET request to known package metadata endpoints (`/api/v1/crates/serde` and `/express/latest` respectively), since some homepages reject automated HEAD requests. The probe prints the URL it actually checked. Probes retry twice after transient HTTP failures or connection problems, with a one-second delay; persistent failures still count as failed. Both HEAD and GET probes use the same identifying `3pm/0.2` user-agent as metadata queries (important for crates.io, which may reject requests without one). An accessible probe endpoint does **not** imply all package records are available.
+
+## Configuring and installing
+
+The default executable path is **`/usr/bin/3pm`**, not `/usr/3pm` or `/usr/local/bin/3pm`. The source registry defaults to `/usr/share/3pm/sources.tsv`. A POSIX `./configure` script creates a local, git-ignored `config.mk` with many build options, but `make` still works without configuring.
+
+```sh
+./configure --help
+./configure --enable-debug --enable-werror
+make -j4
+make test
+sudo make install
+
+# Choose compiler, hardening and LTO:
+./configure --with-cc=clang --enable-hardening --enable-lto
+make rebuild
+
+# Address and undefined-behavior sanitizers:
+./configure --enable-sanitizer=address,undefined
+make rebuild
+make test
+
+# Staged install, does not modify /usr:
+./configure --prefix=/usr
+make rebuild
+make install DESTDIR=/tmp/3pm-package
+
+# Custom install paths:
+./configure --prefix=/opt/3pm --bindir=/opt/3pm/bin
+make rebuild
+make install DESTDIR=/tmp/3pm-package
+
+# Direct make overrides and other targets:
+make print-config
+make install-strip DESTDIR=/tmp/3pm-package
+make uninstall DESTDIR=/tmp/3pm-package
+make distclean
+```
+
+Available make targets: `all`, `build`, `test`, `check`, `install`, `install-strip`, `uninstall`, `clean`, `distclean`, `rebuild`, `print-config`, `help`. Options include `PREFIX`, `BINDIR`, `DATADIR`, `DESTDIR`, `PROGRAM_PREFIX`, `PROGRAM_SUFFIX`, `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS`, `LDLIBS`. The compiled fallback registry path tracks `DATADIR`; run `make rebuild` after changing build paths.
