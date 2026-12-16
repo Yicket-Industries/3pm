@@ -4,9 +4,10 @@ bin_PROGRAMS = 3pm
 AM_CPPFLAGS = -D_POSIX_C_SOURCE=200809L -DTHREEPM_DEFAULT_SOURCES=\"$(datadir)/3pm/sources.tsv\"
 AM_CPPFLAGS += -DTHREEPM_DEFAULT_RECIPES=\"$(datadir)/3pm/recipes\"
 AM_CPPFLAGS += -DTHREEPM_BUILD_VERSION=\"$(PACKAGE_VERSION).$(THREEPM_BRANCH)\"
+AM_CPPFLAGS += -DTHREEPM_DRAFT_SCRIPT=\"$(datadir)/3pm/auto-recipe.py\"
 AM_CFLAGS = -Wall -Wextra -Wpedantic
 threepmdir = $(datadir)/3pm
-threepm_DATA = registry/sources.tsv
+threepm_DATA = registry/sources.tsv tools/auto-recipe.py
 threepmrecipesdir = $(datadir)/3pm/recipes
 threepmrecipes_DATA = examples/tmux.toml examples/libevent.toml examples/make.toml examples/ncurses.toml
 EXTRA_DIST = tests/test.sh README.md docs/VERSIONING.md tools/bump-version.py
@@ -14,6 +15,7 @@ EXTRA_DIST = tests/test.sh README.md docs/VERSIONING.md tools/bump-version.py
 if RUN_TESTS
 check-local:
 	sh $(srcdir)/tests/test.sh
+	python3 $(srcdir)/tools/auto-recipe.py --self-test
 endif
 
 .PHONY: test build rebuild print-config

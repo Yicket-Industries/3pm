@@ -26,6 +26,17 @@ sudo make install
 
 By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm/sources.tsv`. You can also run `./3pm` from the source directory without installing. The default recipe directory is `./examples`; use `--recipes /path/to/recipes` or the `THREEPM_RECIPES` environment variable elsewhere.
 
+## On-demand recipe drafts (development)
+
+3PM includes a limited **review-first** generator using verified HTTPS downloads:
+
+```sh
+./3pm draft gnu-ftp make --output-dir ./drafts
+./3pm draft pypi requests --output-dir ./drafts
+```
+
+This downloads the source archive, computes SHA-256 and writes a TOML draft. GNU FTP recipes infer a build system by checking archive member names (no extraction or execution). PyPI recipes default to `manual` because their Python build/install lifecycle is not yet implemented. Generated dependencies are placeholders; review the upstream source and recipe before building. This is **not** automatic installation from all 50 sources, and metadata/checksums alone do not prove upstream authenticity. The generator requires Python 3.9+ and network access.
+
 ## Current commands
 
 ```text

@@ -8,6 +8,7 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 "$BINARY" --recipes "$ROOT" list | grep -q '^tmux '
 "$BINARY" --recipes "$ROOT" search tmux | grep -q '^tmux 3.6a'
+"$BINARY" draft --help >/dev/null 2>&1 && { echo 'draft accepted invalid arguments' >&2; exit 1; } || :
 "$BINARY" --recipes "$ROOT" source tmux | grep -q 'github.com/tmux/tmux'
 "$BINARY" --recipes "$ROOT" version | grep -Eq '^3pm 0\.2\.0\.0\.(main|experimental|development|alpha|nightly|beta|linux-spc|macos-spc|mac-ci|wintest|source)$'
 test "$("$BINARY" version)" = "$("$BINARY" --version)"
