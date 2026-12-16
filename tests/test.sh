@@ -117,6 +117,12 @@ case "$url" in
     printf '{"version":2,"results":[{"pkgname":"tmux","pkgver":"3.6a","pkgrel":"1"}]}\n' ;;
   https://sources.debian.org/api/src/tmux/)
     printf '{"package":"tmux","versions":[{"version":"3.5a-3"},{"version":"3.4-1"}]}\n' ;;
+  https://ports.macports.org/api/v1/ports/tmux/)
+    printf '{"name":"tmux","version":"3.8"}\n' ;;
+  https://fastapi.metacpan.org/v1/release/Moose)
+    printf '{"name":"Moose","version":"2.2207"}\n' ;;
+  'https://search.maven.org/solrsearch/select?q=g%3A%22org.apache.commons%22%20AND%20a%3A%22commons-lang3%22&rows=1&wt=json')
+    printf '{"response":{"numFound":1,"docs":[{"id":"org.apache.commons:commons-lang3","latestVersion":"3.18.0"}]}}\n' ;;
   *) echo "Unexpected mock URL: $url" >&2; exit 22 ;;
 esac
 SH
@@ -131,6 +137,33 @@ PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 
 PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1$'
 PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a$'
 PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3$'
+PATH="$TMP/bin:$PATH" "$BINARY" query macports tmux | grep -q '^Latest: 3.8
+  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
+fi
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
+PATH="$TMP/bin:$PATH" "$BINARY" query cpan Moose | grep -q '^Latest: 2.2207
+  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
+fi
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
+PATH="$TMP/bin:$PATH" "$BINARY" query maven-central org.apache.commons:commons-lang3 | grep -q '^Latest: 3.18.0
+  echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
+fi
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
 if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
   echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
 fi
