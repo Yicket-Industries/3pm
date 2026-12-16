@@ -26,7 +26,8 @@ static const Adapter adapters[]={
  {"debian","https://sources.debian.org/api/src/","/","versions[]","version"},
  {"macports","https://ports.macports.org/api/v1/ports/","/",NULL,"version"},
  {"cpan","https://fastapi.metacpan.org/v1/release/","",NULL,"version"},
- {"maven-central","https://search.maven.org/solrsearch/select?q=","","response.docs[]","latestVersion"}
+ {"maven-central","https://search.maven.org/solrsearch/select?q=","","response.docs[]","latestVersion"},
+ {"conda-forge","https://api.anaconda.org/package/conda-forge/","",NULL,"latest_version"}
 };
 static int valid_package(const char *name) {
  size_t n=strlen(name);
