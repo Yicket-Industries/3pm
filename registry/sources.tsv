@@ -11,7 +11,7 @@ ubuntu	linux	distro	https://launchpad.net/ubuntu/+source	debian-source	metadata	
 opensuse	linux	distro	https://build.opensuse.org	rpm-spec	metadata	live
 slackbuilds	linux	community	https://slackbuilds.org	slackbuild	metadata	live
 crux-ports	linux	distro	https://crux.nu/portdb	crux-pkgfile	metadata	live
-gnu-guix	linux	distro	https://git.savannah.gnu.org/cgit/guix.git	guix-scheme	metadata	live
+gnu-guix	linux	distro	https://codeberg.org/guix/guix	guix-scheme	metadata	live
 artix	linux	distro	https://packages.artixlinux.org	arch-pkgbuild	metadata	live
 manjaro	linux	distro	https://repo.manjaro.org/	arch-pkgbuild	metadata	live
 cachyos	linux	distro	https://github.com/CachyOS/CachyOS-PKGBUILDS	arch-pkgbuild	metadata	live

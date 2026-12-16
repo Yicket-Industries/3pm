@@ -243,6 +243,8 @@ done
 case "$url" in
   https://crates.io/api/v1/crates/serde|https://registry.npmjs.org/express/latest)
     [ "$method" = GET ] || exit 8 ;;
+  https://codeberg.org/guix/guix)
+    [ "$method" = HEAD ] || exit 8 ;;
   https://repo.manjaro.org/|https://summer.exherbo.org/repositories/arbor/index.html)
     [ "$method" = HEAD ] || [ "$PROBE_SCENARIO" = head-blocked ] || exit 8 ;;
   *) exit 8 ;;
@@ -262,11 +264,13 @@ esac
 printf '  HTTP/1.1 200 OK\n' >&2
 SH
 chmod +x "$TMP/bin/wget"
-for source in manjaro exherbo crates-io npm; do
+for source in manjaro exherbo crates-io npm gnu-guix; do
   PATH="$TMP/bin:$PATH" "$BINARY" probe "$source" | grep -q 'Transport probe: 1/1 reachable'
 done
 PATH="$TMP/bin:$PATH" "$BINARY" probe npm | grep -Fq 'https://registry.npmjs.org/express/latest'
 PATH="$TMP/bin:$PATH" "$BINARY" probe crates-io | grep -Fq 'https://crates.io/api/v1/crates/serde'
+PATH="$TMP/bin:$PATH" "$BINARY" probe gnu-guix | grep -Fq 'https://codeberg.org/guix/guix'
+"$BINARY" repo gnu-guix | grep -Fq 'URL: https://codeberg.org/guix/guix'
 PROBE_COUNTER="$TMP/probe-first" PROBE_SCENARIO=intermittent PATH="$TMP/bin:$PATH" \
   "$BINARY" probe npm > "$TMP/probe-result"
 grep -Eq '^npm[[:space:]]+unstable ' "$TMP/probe-result"

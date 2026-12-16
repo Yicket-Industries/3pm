@@ -210,3 +210,5 @@ GNU Automake provides standard `make`, `make check`, `make install`, `make insta
 ### HTTPS: GNU Wget and OpenSSL
 
 3PM now uses GNU **Wget** instead of curl for both metadata queries and repository probes. The HTTPS-only policy is enforced with `--https-only` and normal certificate verification remains active. Wget can use OpenSSL or GnuTLS as its TLS backend; to require an **OpenSSL-backed Wget**, configure with `./configure --with-openssl-wget`. 3PM does not directly link OpenSSL libraries, because Wget performs TLS. On macOS, install GNU Wget (e.g. via Homebrew); on LFS, compile GNU Wget with HTTPS support and a trusted CA bundle. Update generated Autotools files after pulling using `./autogen.sh && ./configure && make`.
+
+GNU Guix's curated source URL follows its upstream migration from Savannah to [Codeberg](https://codeberg.org/guix/guix). The `gnu-guix` package-query adapter remains unchanged; the URL update affects source metadata and HTTPS transport probes. A successful probe indicates transport availability, not package adapter correctness.
