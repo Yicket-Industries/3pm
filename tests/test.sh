@@ -123,6 +123,7 @@ case "$url" in
     printf '{"name":"Moose","version":"2.2207"}\n' ;;
   'https://search.maven.org/solrsearch/select?q=g%3A%22org.apache.commons%22%20AND%20a%3A%22commons-lang3%22&rows=1&wt=json')
     printf '{"response":{"numFound":1,"docs":[{"id":"org.apache.commons:commons-lang3","latestVersion":"3.18.0"}]}}\n' ;;
+  https://aur.archlinux.org) exit 0 ;;
   *) echo "Unexpected mock URL: $url" >&2; exit 22 ;;
 esac
 SH
@@ -145,6 +146,11 @@ if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
 fi
 if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
   echo 'invalid package name accepted' >&2; exit 1
+fi
+
+PATH="$TMP/bin:$PATH" "$BINARY" probe arch-aur | grep -q 'Transport probe: 1/1 reachable'
+if PATH="$TMP/bin:$PATH" "$BINARY" probe missing-source >/dev/null 2>&1; then
+  echo 'expected unknown probe source failure' >&2; exit 1
 fi
 
 echo '3PM C tests: passed'
