@@ -1,4 +1,5 @@
 #include "remote.h"
+#include "registry.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -123,7 +124,10 @@ static int extract_string(const char *p,char *out,size_t limit){
  if(*p!='"' || n==0)return -1;
  out[n]=0;return 0;
 }
-int threepm_remote_query(const char *source,const char *package){
+int threepm_remote_query(const char *registry_path,const char *source,const char *package){
+ int supported=threepm_registry_supports_metadata(registry_path,source);
+ if(supported<0)return 1;
+ if(!supported){fprintf(stderr,"3pm: source is not registered as metadata-enabled: %s\n",source);return 2;}
  const Adapter *a=NULL;
  for(size_t i=0;i<sizeof(adapters)/sizeof(adapters[0]);i++)
    if(!strcmp(source,adapters[i].source)){a=&adapters[i];break;}
