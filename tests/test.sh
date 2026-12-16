@@ -135,6 +135,8 @@ case "$url" in
   'https://dist.pkgx.dev/gnu.org/wget/versions.txt') printf '1.21.0\n1.22.0\n' ;;
   'https://api.flakehub.com/f/DeterminateSystems/flake-checker/releases') printf '%s' '[{"version":"0.2.15"},{"version":"0.2.14"}]' ;;
   'https://pkg.bot/api/repos/manjaro_stable/packages?name=missing') printf '%s' '{"data":[{"repo":"manjaro_stable","slug":"missing-extra","version":"100"}]}' ;;
+  'https://repo.manjaro.org/') exit 0 ;;
+  'https://summer.exherbo.org/repositories/arbor/index.html') exit 0 ;;
   'https://aur.archlinux.org') exit 0 ;;
   *) printf 'Unexpected mock URL: %s\n' "$url" >&2; exit 22 ;;
 esac
@@ -222,4 +224,27 @@ if PATH="$TMP/bin:$PATH" "$BINARY" query manjaro missing > "$TMP/pkg-bot-missing
   echo 'pkg.bot partial match incorrectly accepted' >&2; exit 1
 fi
 grep -q 'exact package' "$TMP/pkg-bot-missing.out"
+# The probe shows the URL it actually checks, instead of silently probing a
+# blocked homepage. GET-only API probes must not be sent as HEAD.
+cat > "$TMP/bin/curl" <<'SH'
+#!/bin/sh
+method=GET
+for arg do
+  if [ "$arg" = '--head' ]; then method=HEAD; fi
+  url=$arg
+done
+case "$url" in
+  https://crates.io/api/v1/crates/serde|https://registry.npmjs.org/express/latest)
+    [ "$method" = GET ] || exit 22 ;;
+  https://repo.manjaro.org/|https://summer.exherbo.org/repositories/arbor/index.html)
+    [ "$method" = HEAD ] || exit 22 ;;
+  *) exit 22 ;;
+esac
+SH
+chmod +x "$TMP/bin/curl"
+for source in manjaro exherbo crates-io npm; do
+  PATH="$TMP/bin:$PATH" "$BINARY" probe "$source" | grep -q 'Transport probe: 1/1 reachable'
+done
+PATH="$TMP/bin:$PATH" "$BINARY" probe npm | grep -Fq 'https://registry.npmjs.org/express/latest'
+PATH="$TMP/bin:$PATH" "$BINARY" probe crates-io | grep -Fq 'https://crates.io/api/v1/crates/serde'
 echo '3PM C tests: passed'
