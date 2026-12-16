@@ -242,7 +242,7 @@ case "$url" in
   https://crates.io/api/v1/crates/serde|https://registry.npmjs.org/express/latest)
     [ "$method" = GET ] || exit 22 ;;
   https://repo.manjaro.org/|https://summer.exherbo.org/repositories/arbor/index.html)
-    [ "$method" = HEAD ] || exit 22 ;;
+    [ "$method" = HEAD ] || [ "$PROBE_SCENARIO" = head-blocked ] || exit 22 ;;
   *) exit 22 ;;
 esac
 case "$PROBE_SCENARIO" in
