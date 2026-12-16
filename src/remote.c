@@ -20,7 +20,10 @@ static const Adapter adapters[]={
  {"npm","https://registry.npmjs.org/","/latest",NULL,"version"},
  {"rubygems","https://rubygems.org/api/v1/gems/",".json",NULL,"version"},
  {"homebrew-core","https://formulae.brew.sh/api/formula/",".json","versions","stable"},
- {"homebrew-cask","https://formulae.brew.sh/api/cask/",".json",NULL,"version"}
+ {"homebrew-cask","https://formulae.brew.sh/api/cask/",".json",NULL,"version"},
+ {"arch-aur","https://aur.archlinux.org/rpc/v5/info/","","results[]","Version"},
+ {"arch-official","https://archlinux.org/packages/search/json/?name=","","results[]","pkgver"},
+ {"debian","https://sources.debian.org/api/src/","/","versions[]","version"}
 };
 static int valid_package(const char *name) {
  size_t n=strlen(name);
@@ -114,6 +117,25 @@ static const char *member(const char *obj,const char *key){
    if(*p++!=',')return NULL;
  }
 }
+static const char *first_array_object(const char *p){
+ p=white(p);
+ if(*p!='[')return NULL;
+ p=white(p+1);
+ if(*p!='{')return NULL;
+ return p;
+}
+static const char *lookup_container(const char *root,const char *name){
+ if(!name)return root;
+ size_t n=strlen(name);
+ if(n>2 && !strcmp(name+n-2,"[]")){
+   char field[80];
+   if(n-2>=sizeof(field))return NULL;
+   memcpy(field,name,n-2);field[n-2]=0;
+   const char *array=member(root,field);
+   return array?first_array_object(array):NULL;
+ }
+ return member(root,name);
+}
 static int extract_string(const char *p,char *out,size_t limit){
  p=white(p);if(*p++!='"')return -1;
  size_t n=0;
@@ -145,7 +167,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  char *data=NULL;
  if(fetch_https(url,&data)<0)return 1;
  const char *obj=data;
- if(a->container)obj=member(obj,a->container);
+ if(a->container)obj=lookup_container(obj,a->container);
  const char *field=obj?member(obj,a->field):NULL;
  char version[256];
  int ok=field && extract_string(field,version,sizeof(version))==0;
