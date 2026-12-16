@@ -27,7 +27,9 @@ static const Adapter adapters[]={
  {"macports","https://ports.macports.org/api/v1/ports/","/",NULL,"version"},
  {"cpan","https://fastapi.metacpan.org/v1/release/","",NULL,"version"},
  {"maven-central","https://search.maven.org/solrsearch/select?q=","","response.docs[]","latestVersion"},
- {"conda-forge","https://api.anaconda.org/package/conda-forge/","",NULL,"latest_version"}
+ {"conda-forge","https://api.anaconda.org/package/conda-forge/","",NULL,"latest_version"},
+ {"ubuntu","https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedSources&source_name=","&exact_match=true","entries[]","source_package_version"},
+ {"void-packages","https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs/","/template",NULL,NULL}
 };
 static int valid_package(const char *name) {
  size_t n=strlen(name);
@@ -161,6 +163,26 @@ static int extract_string(const char *p,char *out,size_t limit){
  if(*p!='"' || n==0)return -1;
  out[n]=0;return 0;
 }
+/* Read only a literal, unquoted shell assignment. Never evaluate templates. */
+static int extract_shell_version(const char *data,const char *key,char *out,size_t cap){
+ size_t keylen=strlen(key);
+ for(const char *p=data;*p;){
+   const char *end=strchr(p,'\n');if(!end)end=p+strlen(p);
+   if((size_t)(end-p)>keylen && !strncmp(p,key,keylen) && p[keylen]=='='){
+     const char *v=p+keylen+1;
+     size_t n=(size_t)(end-v);
+     if(n && v[n-1]=='\r')n--;
+     if(!n || n>=cap)return -1;
+     for(size_t i=0;i<n;i++){
+       unsigned char ch=(unsigned char)v[i];
+       if(!(isalnum(ch)||ch=='.'||ch=='_'||ch=='+'||ch=='-'||ch==':'))return -1;
+     }
+     memcpy(out,v,n);out[n]=0;return 0;
+   }
+   p=*end?end+1:end;
+ }
+ return -1;
+}
 int threepm_remote_query(const char *registry_path,const char *source,const char *package){
  int supported=threepm_registry_supports_metadata(registry_path,source);
  if(supported<0)return 1;
@@ -193,7 +215,9 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
      fputs("3pm: invalid package name (alphanumerics, dots, _ and - only)\n",stderr);
      return 2;
    }
-   len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
+   if(!strcmp(source,"void-packages"))
+     len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
+   else len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
  }
  if(len<0||(size_t)len>=sizeof(url))return 2;
  char *data=NULL;
@@ -202,7 +226,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  if(a->container)obj=lookup_container(obj,a->container);
  const char *field=obj?member(obj,a->field):NULL;
  char version[256];
- int ok=field && extract_string(field,version,sizeof(version))==0;
+ int ok=!strcmp(source,"void-packages") ? extract_shell_version(data,"version",version,sizeof(version))==0 : (field && extract_string(field,version,sizeof(version))==0);
  if(!ok){fprintf(stderr,"3pm: unable to parse version field from %s\n",url);free(data);return 1;}
  printf("Source: %s\nPackage: %s\nLatest: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,version,url);
  free(data);return 0;
