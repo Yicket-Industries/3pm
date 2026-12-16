@@ -65,4 +65,28 @@ if "$BINARY" --recipes "$TMP/dupe" list > /dev/null 2> "$TMP/error"; then
 fi
 grep -q 'duplicate package' "$TMP/error"
 
+
+# Curated source registry: exactly 35 Linux and 15 macOS entries.
+"$BINARY" repos --validate > "$TMP/sources.txt"
+grep -q '50 total (35 linux, 15 macos)' "$TMP/sources.txt"
+"$BINARY" repos linux > "$TMP/linux.txt"
+"$BINARY" repos macos > "$TMP/macos.txt"
+test "$(grep -c '^.* linux ' "$TMP/linux.txt")" -eq 35
+test "$(grep -c '^.* macos ' "$TMP/macos.txt")" -eq 15
+"$BINARY" repo arch-aur | grep -q 'Metadata format: arch-pkgbuild'
+"$BINARY" repo homebrew-core | grep -q 'Platform: macos'
+"$BINARY" repo homebrew-core | grep -q 'Integration: catalog (not live)'
+if "$BINARY" repo missing-source >/dev/null 2>&1; then
+  echo 'expected unknown source failure' >&2; exit 1
+fi
+# Fail closed on malformed metadata, duplicate identities, or insecure transport.
+printf 'broken\tlinux\tdistro\thttp://example.com\tpkgbuild\tcatalog\n' > "$TMP/invalid.tsv"
+if "$BINARY" --sources "$TMP/invalid.tsv" repos --validate >/dev/null 2>&1; then
+  echo 'expected invalid source URL failure' >&2; exit 1
+fi
+printf 'same\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\nsame\tmacos\tdistro\thttps://example.org\tpkgbuild\tcatalog\n' > "$TMP/duplicate.tsv"
+if "$BINARY" --sources "$TMP/duplicate.tsv" repos --validate >/dev/null 2>&1; then
+  echo 'expected duplicate source failure' >&2; exit 1
+fi
+
 echo '3PM C tests: passed'
