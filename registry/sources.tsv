@@ -29,9 +29,9 @@ parrot	linux	distro	https://deb.parrot.sh/parrot	debian-source	metadata	live
 rpmfusion	linux	community	https://github.com/rpmfusion	rpm-spec	catalog	no
 gnu-ftp	linux	upstream	https://ftp.gnu.org/gnu/	source-archive	catalog	no
 gnome	linux	upstream	https://gitlab.gnome.org/GNOME	upstream-git	metadata	live
-kde	linux	upstream	https://invent.kde.org	upstream-git	catalog	no
+kde	linux	upstream	https://invent.kde.org	upstream-git	metadata	live
 xfce	linux	upstream	https://gitlab.xfce.org	upstream-git	metadata	live
-kernel-org	linux	upstream	https://cdn.kernel.org/pub/linux/	source-archive	catalog	no
+kernel-org	linux	upstream	https://cdn.kernel.org/pub/linux/	source-archive	metadata	live
 pypi	linux	language	https://pypi.org	pypi	metadata	live
 crates-io	linux	language	https://crates.io	cargo	metadata	live
 homebrew-core	macos	mac-packages	https://github.com/Homebrew/homebrew-core	brew-formula	metadata	live
