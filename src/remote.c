@@ -35,6 +35,16 @@ static const Adapter adapters[]={
  {"xfce","https://gitlab.xfce.org/api/v4/projects/xfce%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
  {"kde","https://invent.kde.org/api/v4/projects/plasma%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
  {"kernel-org","https://www.kernel.org/releases.json","",NULL,"version"},
+ {"crux-ports","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"gnu-guix","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"chimera-cports","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"kiss","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"exherbo","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"solus","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"mageia","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"openmandriva","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"openwrt","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"pkgsrc","https://repology.org/api/v1/project/","",NULL,"version"},
  {"nixpkgs","https://pkg.bot/api/repos/nix_unstable/","",NULL,"version"},
  {"gentoo","https://pkg.bot/api/repos/gentoo/","",NULL,"version"},
  {"alpine-aports","https://pkg.bot/api/repos/alpine_edge/","",NULL,"version"},
@@ -226,6 +236,51 @@ static int extract_spack_version(const char *data,char *out,size_t cap){
  }
  return -1;
 }
+/* Repology is an indexed project catalog, not a direct upstream release feed.
+   Require a source-family match at a word boundary before reading versions. */
+static const char *repology_family(const char *source){
+ if(!strcmp(source,"crux-ports"))return "crux";
+ if(!strcmp(source,"gnu-guix"))return "guix";
+ if(!strcmp(source,"chimera-cports"))return "chimera";
+ if(!strcmp(source,"kiss"))return "kiss";
+ if(!strcmp(source,"exherbo"))return "exherbo";
+ if(!strcmp(source,"solus"))return "solus";
+ if(!strcmp(source,"mageia"))return "mageia";
+ if(!strcmp(source,"openmandriva"))return "openmandriva";
+ if(!strcmp(source,"openwrt"))return "openwrt";
+ if(!strcmp(source,"pkgsrc"))return "pkgsrc";
+ return NULL;
+}
+static int matches_family(const char *actual,const char *prefix){
+ size_t n=strlen(prefix);
+ return !strncmp(actual,prefix,n) &&
+   (actual[n]==0 || actual[n]=='_' || actual[n]=='-');
+}
+static int repology_lookup(const char *data,const char *family,
+                          char *repo,size_t repo_cap,
+                          char *version,size_t version_cap){
+ const char *p=white(data);
+ if(*p!='[')return -1;
+ p=white(p+1);
+ while(*p && *p!=']'){
+   if(*p!='{')return -1;
+   const char *rp=member(p,"repo"),*vp=member(p,"version");
+   char candidate[128],ver[256];
+   if(rp && vp &&
+      extract_string(rp,candidate,sizeof(candidate))==0 &&
+      extract_string(vp,ver,sizeof(ver))==0 &&
+      matches_family(candidate,family)){
+     if(strlen(candidate)>=repo_cap || strlen(ver)>=version_cap)return -1;
+     strcpy(repo,candidate);strcpy(version,ver);return 0;
+   }
+   const char *end=skip_value(p,0);
+   if(!end)return -1;
+   p=white(end);
+   if(*p==',')p=white(p+1);
+   else if(*p!=']')return -1;
+ }
+ return -1;
+}
 int threepm_remote_query(const char *registry_path,const char *source,const char *package){
  int supported=threepm_registry_supports_metadata(registry_path,source);
  if(supported<0)return 1;
@@ -236,6 +291,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  if(!a){
    fprintf(stderr,"3pm: '%s' has no live metadata adapter yet\n",source);return 2;
  }
+ const char *rep_family=repology_family(source);
  char url[1500];
  int len=-1;
  if(!strcmp(source,"kernel-org")){
@@ -307,12 +363,15 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
    if(!obj){fprintf(stderr,"3pm: kernel release channel not found: %s\n",package);free(data);return 1;}
  }
  const char *field=(obj && a->field)?member(obj,a->field):NULL;
+ char repology_repo[128]={0};
  char version[256];
  int ok;
  if(!strcmp(source,"void-packages"))ok=extract_shell_version(data,"version",version,sizeof(version))==0;
  else if(!strcmp(source,"spack"))ok=extract_spack_version(data,version,sizeof(version))==0;
+ else if(rep_family)ok=repology_lookup(data,rep_family,repology_repo,sizeof(repology_repo),version,sizeof(version))==0;
  else ok=field && extract_string(field,version,sizeof(version))==0;
  if(!ok){fprintf(stderr,"3pm: unable to parse version field from %s\n",url);free(data);return 1;}
- printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,pkg_bot?"Indexed version":gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
+ printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,(pkg_bot||rep_family)?"Indexed version":gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
+ if(rep_family)printf("Indexed repository: %s\n",repology_repo);
  free(data);return 0;
 }
