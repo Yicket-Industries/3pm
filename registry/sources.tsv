@@ -1,5 +1,4 @@
 # 3PM source catalog v1: id	platform	kind	https_url	metadata_format	state
-# state=catalog: identity only; metadata: live HTTPS metadata query supported; neither implies install capability
 arch-official	linux	distro	https://gitlab.archlinux.org/archlinux/packaging/packages	arch-pkgbuild	catalog
 arch-aur	linux	community	https://aur.archlinux.org	arch-pkgbuild	catalog
 nixpkgs	linux	distro	https://github.com/NixOS/nixpkgs	nix-expression	catalog
