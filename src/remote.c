@@ -35,6 +35,16 @@ static const Adapter adapters[]={
  {"xfce","https://gitlab.xfce.org/api/v4/projects/xfce%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
  {"kde","https://invent.kde.org/api/v4/projects/plasma%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
  {"kernel-org","https://www.kernel.org/releases.json","",NULL,"version"},
+ {"cachyos","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"endeavouros","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"pardus","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"rpmfusion","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"fink","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"rudix","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"luarocks","https://repology.org/api/v1/project/","",NULL,"version"},
+ {"gnu-ftp","https://ftp.gnu.org/gnu/","/",NULL,NULL},
+ {"pkgx-pantry","https://dist.pkgx.dev/","/versions.txt",NULL,NULL},
+ {"flakehub","https://api.flakehub.com/f/","/releases",NULL,"version"},
  {"crux-ports","https://repology.org/api/v1/project/","",NULL,"version"},
  {"gnu-guix","https://repology.org/api/v1/project/","",NULL,"version"},
  {"chimera-cports","https://repology.org/api/v1/project/","",NULL,"version"},
@@ -249,6 +259,13 @@ static const char *repology_family(const char *source){
  if(!strcmp(source,"openmandriva"))return "openmandriva";
  if(!strcmp(source,"openwrt"))return "openwrt";
  if(!strcmp(source,"pkgsrc"))return "pkgsrc";
+ if(!strcmp(source,"cachyos"))return "cachyos";
+ if(!strcmp(source,"endeavouros"))return "endeavouros";
+ if(!strcmp(source,"pardus"))return "pardus";
+ if(!strcmp(source,"rpmfusion"))return "rpmfusion";
+ if(!strcmp(source,"fink"))return "fink";
+ if(!strcmp(source,"rudix"))return "rudix";
+ if(!strcmp(source,"luarocks"))return "luarocks";
  return NULL;
 }
 static int matches_family(const char *actual,const char *prefix){
@@ -281,6 +298,49 @@ static int repology_lookup(const char *data,const char *family,
  }
  return -1;
 }
+/* Sorted pkgx version listings: report the final non-empty entry. */
+static int last_listed_version(const char *data,char *out,size_t cap){
+ int found=0;
+ for(const char *p=data;*p;){
+   const char *e=strchr(p,'\n');if(!e)e=p+strlen(p);
+   const char *s=p;while(s<e && (*s==' '||*s=='\t'))s++;
+   const char *end=e;while(end>s && (end[-1]=='\r'||end[-1]==' '))end--;
+   size_t n=(size_t)(end-s);
+   if(n>0){
+     if(n>=cap || !isdigit((unsigned char)s[0]))return -1;
+     for(size_t k=0;k<n;k++)
+       if(!(isalnum((unsigned char)s[k])||s[k]=='.'||s[k]=='-'||s[k]=='+'||s[k]=='_'))return -1;
+     memcpy(out,s,n);out[n]=0;found=1;
+   }
+   p=*e?e+1:e;
+ }
+ return found?0:-1;
+}
+/* FTP directory listing: extract a package-prefixed .tar.gz archive name.
+   This is an archive present on the server, NOT necessarily newest. */
+static int ftp_archive_version(const char *data,const char *package,char *out,size_t cap){
+ char prefix[128];
+ int n=snprintf(prefix,sizeof(prefix),"href=\"%s-",package);
+ if(n<=0||(size_t)n>=sizeof(prefix))return -1;
+ const char *p=strstr(data,prefix);
+ while(p){
+   const char *start=p+n;
+   const char *end=strstr(start,".tar.gz\"");
+   if(end){
+     size_t len=(size_t)(end-start);
+     if(len>0 && len<cap && isdigit((unsigned char)start[0])){
+       int ok=1;
+       for(size_t i=0;i<len;i++){
+         unsigned char ch=(unsigned char)start[i];
+         if(!(isalnum(ch)||ch=='.'||ch=='-'||ch=='+'||ch=='_')){ok=0;break;}
+       }
+       if(ok){memcpy(out,start,len);out[len]=0;return 0;}
+     }
+   }
+   p=strstr(p+1,prefix);
+ }
+ return -1;
+}
 int threepm_remote_query(const char *registry_path,const char *source,const char *package){
  int supported=threepm_registry_supports_metadata(registry_path,source);
  if(supported<0)return 1;
@@ -299,7 +359,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
      fputs("3pm: kernel-org accepts stable, mainline, linux-next, or longterm\n",stderr);return 2;
    }
    len=snprintf(url,sizeof(url),"%s",a->base);
- }elseif(!strcmp(source,"maven-central")){
+ }else if(!strcmp(source,"maven-central")){
    const char *sep=strchr(package,':');
    if(!sep || sep==package || !sep[1] || strchr(sep+1,':')){
      fputs("3pm: Maven package must be group:artifact\n",stderr);return 2;
@@ -314,6 +374,20 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
    len=snprintf(url,sizeof(url),
      "%sg%%3A%%22%s%%22%%20AND%%20a%%3A%%22%s%%22&rows=1&wt=json",
      a->base,group,sep+1);
+ }else if(!strcmp(source,"flakehub") || !strcmp(source,"pkgx-pantry")){
+   /* Use ~ to separate path components; never allow raw '/' or traversal. */
+   if(!valid_package(package)){fputs("3pm: invalid package name\n",stderr);return 2;}
+   const char *sep=strchr(package,'~');
+   if(!sep || sep==package || !sep[1] || strchr(sep+1,'~')){
+     fputs("3pm: expected ORG~PROJECT or DOMAIN~PROJECT\n",stderr);return 2;
+   }
+   char first[112],second[112];
+   size_t first_len=(size_t)(sep-package);
+   if(first_len>=sizeof(first))return 2;
+   memcpy(first,package,first_len);first[first_len]=0;
+   snprintf(second,sizeof(second),"%s",sep+1);
+   if(!valid_package(first)||!valid_package(second))return 2;
+   len=snprintf(url,sizeof(url),"%s%s/%s%s",a->base,first,second,a->suffix);
  }else{
    if(!valid_package(package)){
      fputs("3pm: invalid package name (alphanumerics, dots, _ and - only)\n",stderr);
@@ -329,6 +403,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  const int pkg_bot=strncmp(a->base,"https://pkg.bot/api/repos/",26)==0;
  const int gitlab_tags=(!strcmp(source,"gnome") || !strcmp(source,"xfce") || !strcmp(source,"kde"));
  if(gitlab_tags)obj=first_array_object(data);
+ if(!strcmp(source,"flakehub"))obj=first_array_object(data);
  if(pkg_bot){
    const char *repo_field=member(data,"repo"),*slug_field=member(data,"slug");
    char actual_repo[128],actual_slug[256],expected_repo[128];
@@ -369,9 +444,11 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  if(!strcmp(source,"void-packages"))ok=extract_shell_version(data,"version",version,sizeof(version))==0;
  else if(!strcmp(source,"spack"))ok=extract_spack_version(data,version,sizeof(version))==0;
  else if(rep_family)ok=repology_lookup(data,rep_family,repology_repo,sizeof(repology_repo),version,sizeof(version))==0;
+ else if(!strcmp(source,"pkgx-pantry"))ok=last_listed_version(data,version,sizeof(version))==0;
+ else if(!strcmp(source,"gnu-ftp"))ok=ftp_archive_version(data,package,version,sizeof(version))==0;
  else ok=field && extract_string(field,version,sizeof(version))==0;
  if(!ok){fprintf(stderr,"3pm: unable to parse version field from %s\n",url);free(data);return 1;}
- printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,(pkg_bot||rep_family)?"Indexed version":gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
+ printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,(!strcmp(source,"gnu-ftp"))?"Listed archive":(!strcmp(source,"pkgx-pantry"))?"Listed version":(!strcmp(source,"flakehub"))?"Listed release":(pkg_bot||rep_family)?"Indexed version":gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
  if(rep_family)printf("Indexed repository: %s\n",repology_repo);
  free(data);return 0;
 }
