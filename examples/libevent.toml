@@ -1,0 +1,20 @@
+[package]
+name = "libevent"
+version = "2.1.12"
+
+[recipe]
+repository = "3pm-demo"
+revision = 1
+
+[source]
+repository = "github-releases"
+origin = "https://github.com/libevent/libevent"
+archive = "https://github.com/libevent/libevent/releases/download/release-2.1.12-stable/libevent-2.1.12-stable.tar.gz"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[dependencies]
+runtime = []
+build = ["make"]
+
+[build]
+system = "autotools"
