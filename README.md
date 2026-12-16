@@ -35,6 +35,8 @@ By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm
 3pm [--recipes DIRECTORY] list
 3pm [--recipes DIRECTORY] search NAME
 3pm [--recipes DIRECTORY] source NAME
+3pm [--recipes DIRECTORY] plan NAME [NAME ...]
+3pm [--recipes DIRECTORY] fetch NAME [NAME ...]
 3pm [--recipes DIRECTORY] install NAME [NAME ...]
 3pm [--recipes DIRECTORY] verify NAME ARCHIVE_FILE
 3pm repos [linux|macos|--validate]

@@ -360,6 +360,17 @@ HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo
 test -x "$TMP/prefix/bin/demo"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
+# A mismatched pin MUST prevent both downloads being accepted and execution.
+sed "s|sha256 = \"$checksum\"|sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\"|" \
+  "$TMP/fixture-recipes/demo.toml" > "$TMP/fixture-recipes/demo-bad.toml"
+mkdir -p "$TMP/invalid-recipes"
+cp "$TMP/fixture-recipes/demo-bad.toml" "$TMP/invalid-recipes/demo.toml"
+if HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+    "$BINARY" --yes --recipes "$TMP/invalid-recipes" --prefix "$TMP/wrong-prefix" install demo > "$TMP/reject.log" 2>&1; then
+  echo "mismatched pinned source hash was accepted" >&2; exit 1
+fi
+grep -q 'SHA-256 mismatch' "$TMP/reject.log"
+test ! -e "$TMP/wrong-prefix/bin/demo"
 HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" fetch demo
 
