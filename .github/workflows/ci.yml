@@ -14,6 +14,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install Autotools on macOS
+        if: runner.os == 'macOS'
+        run: brew install autoconf automake
       - name: Bootstrap genuine Autotools
         run: autoreconf --install --force
       - name: Configure for /usr/bin
