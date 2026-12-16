@@ -1,21 +1,37 @@
 name: GNU Autotools build and tests
 on:
   push:
+    paths-ignore:
+      - '.github/workflows/ci.yml'
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  autotools:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  linux:
+    if: ${{ !contains(fromJSON('["mac-ci","macos-spc"]'), github.head_ref || github.ref_name) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bootstrap genuine Autotools
+        run: autoreconf --install --force
+      - name: Configure for /usr/bin
+        run: ./configure --prefix=/usr --enable-werror
+      - name: Build
+        run: make -j2
+      - name: Test
+        run: make check || { sh -x tests/test.sh; exit 1; }
+      - name: Verify staged install
+        run: |
+          make install DESTDIR="$RUNNER_TEMP/3pm-stage"
+          test -x "$RUNNER_TEMP/3pm-stage/usr/bin/3pm"
+          test -f "$RUNNER_TEMP/3pm-stage/usr/share/3pm/sources.tsv"
+  macos:
+    if: ${{ contains(fromJSON('["mac-ci","macos-spc"]'), github.head_ref || github.ref_name) }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install Autotools on macOS
-        if: runner.os == 'macOS'
         run: brew install autoconf automake wget
       - name: Bootstrap genuine Autotools
         run: autoreconf --install --force
