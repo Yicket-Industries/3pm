@@ -362,7 +362,6 @@ HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$
 test -x "$TMP/prefix/bin/demo"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
 # A mismatched pin MUST prevent both downloads being accepted and execution.
-sed "s|sha256 = \"$checksum\"|sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\"|" \
 mkdir -p "$TMP/invalid-recipes"
 sed "s|sha256 = \"$checksum\"|sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\"|" \
   "$TMP/fixture-recipes/demo.toml" > "$TMP/invalid-recipes/demo.toml"
