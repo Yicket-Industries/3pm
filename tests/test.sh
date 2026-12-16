@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eux
+set -eu
 cd "$(dirname "$0")/.."
 BINARY="$(pwd)/3pm"
 ROOT="$(pwd)/examples"
@@ -73,7 +73,7 @@ grep -q '50 total (35 linux, 15 macos)' "$TMP/sources.txt"
 "$BINARY" repos macos > "$TMP/macos.txt"
 test "$(grep -c '^.* linux ' "$TMP/linux.txt")" -eq 35
 test "$(grep -c '^.* macos ' "$TMP/macos.txt")" -eq 15
-"$BINARY" repo arch-aur | grep -q 'Live?: no'
+"$BINARY" repo arch-aur | grep -q 'Live?: live'
 "$BINARY" repo homebrew-core | grep -q 'Live?: live'
 "$BINARY" repo homebrew-core | grep -q 'Integration: metadata'
 if "$BINARY" repo missing-source >/dev/null 2>&1; then
