@@ -12,6 +12,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -305,14 +307,57 @@ def render(d, info, status):
     ])
 
 
+def metadata_only(source, name, output, sources_path):
+    """Bridge other registered sources through 3PM's existing 50 query adapters.
+
+    Metadata-only means no source archive, dependency closure or build plan.
+    """
+    executable = os.environ.get("THREEPM_EXECUTABLE") or shutil.which("3pm")
+    if not executable:
+        local = Path.cwd() / "3pm"
+        if local.is_file():
+            executable = str(local)
+    if not executable:
+        raise ValueError("metadata-only resolver requires the compiled 3pm executable")
+    command = [executable, "--sources", str(sources_path), "query", source, name]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=90, check=False)
+    if result.returncode != 0:
+        raise ValueError(f"upstream query failed: {result.stderr.strip()[:300]}")
+    fields = {}
+    for line in result.stdout.splitlines():
+        if ": " in line:
+            key, value = line.split(": ", 1)
+            fields[key] = value
+    if fields.get("Source") != source or fields.get("Package") != name:
+        raise ValueError("source adapter returned mismatched metadata")
+    output.mkdir(parents=True, exist_ok=True)
+    report_path = output / (name + ".analysis.json")
+    if report_path.exists():
+        raise FileExistsError(f"refusing to overwrite: {report_path}")
+    report = {
+        "source": source, "name": name, "mode": "metadata-only",
+        "upstream_result": fields, "archive": None, "sha256": None,
+        "source_inspection": None, "review_required": True,
+        "native_dependency_resolution": "unresolved",
+        "unresolved": ["adapter did not provide verified source archive",
+                       "build-system and dependencies unavailable"],
+        "may_auto_install": False,
+    }
+    report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
+                           encoding="utf-8")
+    print(f"[3PM] METADATA   {report_path}")
+    print("[3PM] LIMITED    version-only adapter; no executable recipe generated")
+    return report
+
+
 def produce(source, name, output, sources_path):
     sources = catalog(sources_path)
     if source not in sources:
         raise ValueError(f"{source} does not exist in the source registry")
-    if source not in ADAPTERS:
-        raise ValueError(f"{source}: version lookup exists, but archive, build and dependency metadata are insufficient to draft safely")
     if not IDENTITY.fullmatch(name):
         raise ValueError("invalid package name")
+    if source not in ADAPTERS:
+        return metadata_only(source, name, output, sources_path)
     result = ADAPTERS[source](name)
     if not IDENTITY.fullmatch(result["version"]):
         raise ValueError("unsupported upstream version identifier")
