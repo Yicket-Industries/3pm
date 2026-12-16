@@ -32,13 +32,23 @@ static const Adapter adapters[]={
  {"void-packages","https://raw.githubusercontent.com/void-linux/void-packages/master/srcpkgs/","/template",NULL,NULL},
  {"spack","https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages/","/package.py",NULL,NULL},
  {"gnome","https://gitlab.gnome.org/api/v4/projects/GNOME%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
- {"xfce","https://gitlab.xfce.org/api/v4/projects/xfce%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"}
+ {"xfce","https://gitlab.xfce.org/api/v4/projects/xfce%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
+ {"nixpkgs","https://pkg.bot/api/repos/nix_unstable/","",NULL,"version"},
+ {"gentoo","https://pkg.bot/api/repos/gentoo/","",NULL,"version"},
+ {"alpine-aports","https://pkg.bot/api/repos/alpine_edge/","",NULL,"version"},
+ {"fedora","https://pkg.bot/api/repos/fedora_44/","",NULL,"version"},
+ {"opensuse","https://pkg.bot/api/repos/opensuse_tumbleweed/","",NULL,"version"},
+ {"slackbuilds","https://pkg.bot/api/repos/slackbuilds/","",NULL,"version"},
+ {"artix","https://pkg.bot/api/repos/artix/","",NULL,"version"},
+ {"manjaro","https://pkg.bot/api/repos/manjaro_stable/","",NULL,"version"},
+ {"kali","https://pkg.bot/api/repos/kali_rolling/","",NULL,"version"},
+ {"parrot","https://pkg.bot/api/repos/parrot/","",NULL,"version"}
 };
 static int valid_package(const char *name) {
  size_t n=strlen(name);
  if(n==0 || n>110 || !isalnum((unsigned char)name[0])) return 0;
  for(const unsigned char *p=(const unsigned char *)name;*p;p++)
-   if(!isalnum(*p) && *p!='_' && *p!='-' && *p!='.')return 0;
+   if(!isalnum(*p) && *p!='_' && *p!='-' && *p!='.' && *p!='~')return 0;
  return 1;
 }
 static int fetch_https(const char *url,char **out) {
@@ -253,8 +263,23 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  if(fetch_https(url,&data)<0)return 1;
  const char *obj=data;
  if(a->container)obj=lookup_container(obj,a->container);
+ const int pkg_bot=strncmp(a->base,"https://pkg.bot/api/repos/",26)==0;
  const int gitlab_tags=(!strcmp(source,"gnome") || !strcmp(source,"xfce"));
  if(gitlab_tags)obj=first_array_object(data);
+ if(pkg_bot){
+   const char *repo_field=member(data,"repo"),*slug_field=member(data,"slug");
+   char actual_repo[128],actual_slug[256],expected_repo[128];
+   const char *start=a->base+26;size_t n=strlen(start);
+   if(n<2 || n>=sizeof(expected_repo)){free(data);return 1;}
+   memcpy(expected_repo,start,n-1);expected_repo[n-1]=0;
+   if(!repo_field || !slug_field ||
+      extract_string(repo_field,actual_repo,sizeof(actual_repo))<0 ||
+      extract_string(slug_field,actual_slug,sizeof(actual_slug))<0 ||
+      strcmp(actual_repo,expected_repo) || strcmp(actual_slug,package)){
+     fprintf(stderr,"3pm: package identity mismatch from index: %s\n",url);
+     free(data);return 1;
+   }
+ }
  const char *field=(obj && a->field)?member(obj,a->field):NULL;
  char version[256];
  int ok;
@@ -262,6 +287,6 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  else if(!strcmp(source,"spack"))ok=extract_spack_version(data,version,sizeof(version))==0;
  else ok=field && extract_string(field,version,sizeof(version))==0;
  if(!ok){fprintf(stderr,"3pm: unable to parse version field from %s\n",url);free(data);return 1;}
- printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
+ printf("Source: %s\nPackage: %s\n%s: %s\nMetadata: %s\nMode: metadata-only; no install\n",source,package,pkg_bot?"Indexed version":gitlab_tags?"Recently updated tag":!strcmp(source,"spack")?"Declared version":"Latest",version,url);
  free(data);return 0;
 }
