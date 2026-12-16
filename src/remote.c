@@ -23,7 +23,10 @@ static const Adapter adapters[]={
  {"homebrew-cask","https://formulae.brew.sh/api/cask/",".json",NULL,"version"},
  {"arch-aur","https://aur.archlinux.org/rpc/v5/info/","","results[]","Version"},
  {"arch-official","https://archlinux.org/packages/search/json/?name=","","results[]","pkgver"},
- {"debian","https://sources.debian.org/api/src/","/","versions[]","version"}
+ {"debian","https://sources.debian.org/api/src/","/","versions[]","version"},
+ {"macports","https://ports.macports.org/api/v1/ports/","/",NULL,"version"},
+ {"cpan","https://fastapi.metacpan.org/v1/release/","",NULL,"version"},
+ {"maven-central","https://search.maven.org/solrsearch/select?q=","","response.docs[]","latestVersion"}
 };
 static int valid_package(const char *name) {
  size_t n=strlen(name);
@@ -126,6 +129,15 @@ static const char *first_array_object(const char *p){
 }
 static const char *lookup_container(const char *root,const char *name){
  if(!name)return root;
+ const char *dot=strchr(name,'.');
+ if(dot){
+   char first[80];
+   size_t n=(size_t)(dot-name);
+   if(!n || n>=sizeof(first))return NULL;
+   memcpy(first,name,n);first[n]=0;
+   const char *next=member(root,first);
+   return next?lookup_container(next,dot+1):NULL;
+ }
  size_t n=strlen(name);
  if(n>2 && !strcmp(name+n-2,"[]")){
    char field[80];
@@ -158,11 +170,30 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  if(!a){
    fprintf(stderr,"3pm: '%s' has no live metadata adapter yet\n",source);return 2;
  }
- if(!valid_package(package)){
-   fprintf(stderr,"3pm: invalid package name (alphanumerics, dots, _ and - only)\n");return 2;
- }
  char url[1500];
- int len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
+ int len=-1;
+ if(!strcmp(source,"maven-central")){
+   const char *sep=strchr(package,':');
+   if(!sep || sep==package || !sep[1] || strchr(sep+1,':')){
+     fputs("3pm: Maven package must be group:artifact\n",stderr);return 2;
+   }
+   char group[112];
+   size_t n=(size_t)(sep-package);
+   if(n>=sizeof(group))return 2;
+   memcpy(group,package,n);group[n]=0;
+   if(!valid_package(group) || !valid_package(sep+1)){
+     fputs("3pm: invalid Maven group or artifact\n",stderr);return 2;
+   }
+   len=snprintf(url,sizeof(url),
+     "%sg%%3A%%22%s%%22%%20AND%%20a%%3A%%22%s%%22&rows=1&wt=json",
+     a->base,group,sep+1);
+ }else{
+   if(!valid_package(package)){
+     fputs("3pm: invalid package name (alphanumerics, dots, _ and - only)\n",stderr);
+     return 2;
+   }
+   len=snprintf(url,sizeof(url),"%s%s%s",a->base,package,a->suffix);
+ }
  if(len<0||(size_t)len>=sizeof(url))return 2;
  char *data=NULL;
  if(fetch_https(url,&data)<0)return 1;
