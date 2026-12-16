@@ -370,6 +370,13 @@ test "$("$TMP/prefix/bin/demo")" = 3pm-demo
 HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reinstall.log" 2>&1
 grep -Fq 'SKIP' "$TMP/reinstall.log"
+# Losing a receipt must not force recompilation when a verified worktree exists.
+test -n "$(find "$TMP/home/.cache/3pm/build" -name '.3pm-build-ok' -print -quit)"
+rm "$TMP/prefix/share/3pm/receipts/demo"
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reuse.log" 2>&1
+grep -Fq 'reusing compiled worktree' "$TMP/reuse.log"
+test "$("$TMP/prefix/bin/demo")" = 3pm-demo
 # A pinned, platform-matched binary should bypass source building entirely.
 os=$(uname -s)
 case "$os" in Linux) os=linux ;; Darwin) os=macos ;; esac

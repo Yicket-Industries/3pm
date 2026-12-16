@@ -302,18 +302,74 @@ static int install_binary(const InstallItem *p,const char *archive,const char *p
  progress_file=NULL;phase="installing";progress_name=p->name;
  return run(NULL,"tar",args);
 }
+
+/* A reusable compiled worktree is valid only for the same source, recipe,
+ * prefix, platform and recorded build environment. This is not a
+ * relocatable binary package and does not override recipe pinning. */
+static void build_key(const InstallItem *p,const char *prefix,char hex[65]){
+ Sha256 h;unsigned char bytes[32];struct utsname u;
+ sha256_init(&h);
+ const char *pieces[]={p->name,p->version,p->sha256,p->recipe_hash,
+   p->build_system,prefix,getenv("CC"),getenv("CFLAGS"),
+   getenv("CPPFLAGS"),getenv("LDFLAGS"),getenv("CXX"),getenv("CXXFLAGS")};
+ for(size_t i=0;i<sizeof(pieces)/sizeof(*pieces);i++){
+  const char *v=pieces[i]?pieces[i]:"";
+  sha256_update(&h,v,strlen(v)+1);
+ }
+ if(uname(&u)==0){
+  sha256_update(&h,u.sysname,strlen(u.sysname)+1);
+  sha256_update(&h,u.machine,strlen(u.machine)+1);
+ }
+ for(int k=0;k<p->configure_arg_count;k++)
+  sha256_update(&h,p->configure_args[k],strlen(p->configure_args[k])+1);
+ sha256_final(&h,bytes);sha256_hex(bytes,hex);
+}
+static int cached_tree(const char *src,const char *digest){
+ char stamp[MAXPATH],found[80];struct stat st;
+ if(path(stamp,sizeof(stamp),src,".3pm-build-ok")<0||
+    lstat(src,&st)!=0||!S_ISDIR(st.st_mode)||
+    lstat(stamp,&st)!=0||!S_ISREG(st.st_mode))return 0;
+ FILE *f=fopen(stamp,"r");if(!f)return 0;
+ int ok=fgets(found,sizeof(found),f)!=NULL;fclose(f);
+ return ok&&strlen(found)==65&&found[64]=='\n'&&!strncmp(found,digest,64);
+}
+static void remember_tree(const char *src,const char *cache,const char *digest){
+ char stamp[MAXPATH];struct stat st;
+ if(path(stamp,sizeof(stamp),src,".3pm-build-ok")<0)return;
+ int fd=open(stamp,O_WRONLY|O_CREAT|O_EXCL,0600);
+ if(fd<0)return;
+ char line[70];
+ int n=snprintf(line,sizeof(line),"%s\n",digest);
+ int ok=n==65&&write(fd,line,(size_t)n)==n;
+ if(close(fd)<0)ok=0;
+ if(!ok){unlink(stamp);return;}
+ if(lstat(cache,&st)==0)return; /* Never replace another worktree. */
+ if(rename(src,cache)==0)
+   fprintf(stderr,"[3PM] BUILD-CACHE  saved compiled worktree\n");
+}
+
 static int build(const InstallItem *p,const char *archive,const char *work,const char *prefix,int recovery){
- char src[MAXPATH],name[300],opt[MAXPATH];
- if(snprintf(name,sizeof(name),"%s-%s",p->name,p->version)>=(int)sizeof(name)||
-    path(src,sizeof(src),work,name)<0)return fail("build path too long");
- if(strlen(src)+8>=sizeof(src))return fail("build path too long");
+ char src[MAXPATH],name[300],opt[MAXPATH],cache[MAXPATH],digest[65];
+ if(!valid(p->name)||!valid(p->version))return fail("invalid build identity");
+ build_key(p,prefix,digest);
+ if(snprintf(name,sizeof(name),"%s-%s-%.24s",p->name,p->version,digest)>=(int)sizeof(name)||
+    path(cache,sizeof(cache),work,name)<0)return fail("build cache path too long");
+ int reused=!recovery&&cached_tree(cache,digest);
+ if(reused){
+  if(snprintf(src,sizeof(src),"%s",cache)>=(int)sizeof(src))return fail("cache path too long");
+  fprintf(stderr,"[3PM] BUILD-CACHE  %s %s (reusing compiled worktree)\n",p->name,p->version);
+ }else{
+  if(snprintf(name,sizeof(name),"%s-%s",p->name,p->version)>=(int)sizeof(name)||
+     path(src,sizeof(src),work,name)<0)return fail("build path too long");
+  if(strlen(src)+8>=sizeof(src))return fail("build path too long");
   strcat(src,"-XXXXXX");
   if(!mkdtemp(src))return fail("cannot allocate fresh build directory");
- if(archive_check(archive))return 1;
- fprintf(stderr,"[3PM] EXTRACTING   %s\n",p->name);
- char *const tarargs[]={"tar","--extract","--gzip","--file",(char *)archive,
-  "--directory",src,"--strip-components=1",NULL};
- if(run(NULL,"tar",tarargs))return 1;
+  if(archive_check(archive))return 1;
+  fprintf(stderr,"[3PM] EXTRACTING   %s\n",p->name);
+  char *const tarargs[]={"tar","--extract","--gzip","--file",(char *)archive,
+    "--directory",src,"--strip-components=1",NULL};
+  if(run(NULL,"tar",tarargs))return 1;
+ }
  fprintf(stderr,"[3PM] BUILDING     %s (%s)\n",p->name,p->build_system);
  phase="compiling";progress_name=p->name;progress_file=NULL;
  if(!strcmp(p->build_system,"autotools")){
@@ -329,8 +385,9 @@ static int build(const InstallItem *p,const char *archive,const char *work,const
   char *const make[]={"make",NULL};
   char *const install[]={"make","install",NULL};
   phase="configuring";progress_name=p->name;progress_file=NULL;
-  int status=run(src,configure,conf);
-  if(!status){phase="compiling";status=run(src,"make",make);}
+  int status=0;
+  if(!reused){status=run(src,configure,conf);
+    if(!status){phase="compiling";status=run(src,"make",make);}}
   if(status){
     if(!recovery&&!strcmp(p->name,"ncurses")&&p->configure_arg_count==0){
       fprintf(stderr,"[3PM] RECOVER      ncurses: retry without optional C++ bindings\n");
@@ -340,15 +397,19 @@ static int build(const InstallItem *p,const char *archive,const char *work,const
   }
   fprintf(stderr,"[3PM] INSTALLING   %s\n",p->name);
   phase="installing";
-  return run(src,"make",install);
+  status=run(src,"make",install);
+  if(!status&&!reused)remember_tree(src,cache,digest);
+  return status;
  }
  if(!strcmp(p->build_system,"make")){
   if(snprintf(opt,sizeof(opt),"PREFIX=%s",prefix)>=(int)sizeof(opt))return fail("prefix too long");
   char *const make[]={"make",NULL};
   char *const install[]={"make","install",opt,NULL};
-  if(run(src,"make",make))return 1;
+  if(!reused&&run(src,"make",make))return 1;
   fprintf(stderr,"[3PM] INSTALLING   %s\n",p->name);
-  return run(src,"make",install);
+  int status=run(src,"make",install);
+  if(!status&&!reused)remember_tree(src,cache,digest);
+  return status;
  }
  if(!strcmp(p->build_system,"cmake")){
   char dir[MAXPATH];if(path(dir,sizeof(dir),src,".3pm-build")<0)return fail("build path too long");
@@ -356,25 +417,31 @@ static int build(const InstallItem *p,const char *archive,const char *work,const
   char *const config[]={"cmake","-S",src,"-B",dir,opt,NULL};
   char *const compile[]={"cmake","--build",dir,NULL};
   char *const install[]={"cmake","--install",dir,NULL};
-  if(run(src,"cmake",config)||run(src,"cmake",compile))return 1;
+  if(!reused&&(run(src,"cmake",config)||run(src,"cmake",compile)))return 1;
   fprintf(stderr,"[3PM] INSTALLING   %s\n",p->name);
-  return run(src,"cmake",install);
+  int status=run(src,"cmake",install);
+  if(!status&&!reused)remember_tree(src,cache,digest);
+  return status;
  }
  if(!strcmp(p->build_system,"meson")){
   char dir[MAXPATH];if(path(dir,sizeof(dir),src,".3pm-build")<0)return fail("build path too long");
   char *const config[]={"meson","setup",dir,src,"--prefix",(char *)prefix,NULL};
   char *const compile[]={"meson","compile","-C",dir,NULL};
   char *const install[]={"meson","install","-C",dir,NULL};
-  if(run(src,"meson",config)||run(src,"meson",compile))return 1;
+  if(!reused&&(run(src,"meson",config)||run(src,"meson",compile)))return 1;
   fprintf(stderr,"[3PM] INSTALLING   %s\n",p->name);
-  return run(src,"meson",install);
+  int status=run(src,"meson",install);
+  if(!status&&!reused)remember_tree(src,cache,digest);
+  return status;
  }
  if(!strcmp(p->build_system,"cargo")){
   char *const compile[]={"cargo","build","--release","--locked",NULL};
   char *const install[]={"cargo","install","--path",".","--locked","--root",(char *)prefix,NULL};
-  if(run(src,"cargo",compile))return 1;
+  if(!reused&&run(src,"cargo",compile))return 1;
   fprintf(stderr,"[3PM] INSTALLING   %s\n",p->name);
-  return run(src,"cargo",install);
+  int status=run(src,"cargo",install);
+  if(!status&&!reused)remember_tree(src,cache,digest);
+  return status;
  }
  return fail("manual build system cannot be automatically installed");
 }
