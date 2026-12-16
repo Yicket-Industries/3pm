@@ -14,11 +14,6 @@ The Missing Package Manager for Linux From Scratch | The **Not** Missing Package
 ./autogen.sh
 ./configure
 make
-./3pm list
-./3pm search tmux
-./3pm source tmux
-./3pm plan tmux
-make test
 ```
 
 Install the executable if desired:
