@@ -37,6 +37,7 @@ Use `make install PREFIX=/usr` on an LFS system when appropriate. You can also r
 3pm [--recipes DIRECTORY] verify NAME ARCHIVE_FILE
 3pm repos [linux|macos|--validate]
 3pm repo SOURCE_ID
+3pm query SOURCE_ID PACKAGE
 3pm version
 ```
 
@@ -54,6 +55,21 @@ Use `make install PREFIX=/usr` on an LFS system when appropriate. You can also r
 ```
 
 You can use `--sources /path/to/sources.tsv` or the `THREEPM_SOURCES` environment variable to point to another catalog. `make install` installs the catalog under `$(PREFIX)/share/3pm`.
+
+### Episode Two: live package metadata
+
+Queries use `curl` as an external HTTPS client (no shell evaluation of package names). Install `curl` before trying network lookups:
+
+```sh
+./3pm query pypi requests
+./3pm query crates-io serde
+./3pm query npm express
+./3pm query rubygems rails
+./3pm query homebrew-core wget
+./3pm query homebrew-cask firefox
+```
+
+Each query prints the upstream version and precise metadata URL for auditability. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
 
 ## Package provenance
 
