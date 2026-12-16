@@ -308,7 +308,7 @@ static void print_array(const char *key,char values[MAX_DEPENDENCIES][MAX_NAME],
 }
 static void help(void) {
   puts("3PM | Verified source builds");
-  puts("Usage: 3pm [--recipes DIR] [--prefix DIR] [--yes] <command> [args]");
+  puts("Usage: 3pm [--recipes DIR] [--prefix DIR | --system] [--yes] <command> [args]");
   puts("  list                 Show locally registered packages");
   puts("  installed            List packages installed by 3PM");
   puts("  remove NAME          Remove tracked package (blocks reverse dependencies)");
@@ -321,7 +321,7 @@ static void help(void) {
   puts("  probe SOURCE_ID|all  Check HTTPS reachability (not adapter status)");
   puts("  query SOURCE PACKAGE Query live upstream package metadata over HTTPS");
   puts("  version, --version   Print full five-part build version");
-  puts("Default install prefix: ~/.local/3pm; confirm before downloading/building.");
+  puts("Default install prefix: ~/.local/3pm; --system uses /usr/local (requires root).");
 }
 int main(int argc,char **argv) {
   const char *directory=getenv("THREEPM_RECIPES");
@@ -335,12 +335,13 @@ int main(int argc,char **argv) {
   }
   const char *sources_path=NULL;
   const char *prefix=NULL;
-  int yes=0,verbose=0,source_only=0;
+  int yes=0,verbose=0,source_only=0,system_install=0;
   int pos=1;
   while(pos<argc){
     if(!strcmp(argv[pos],"--yes")){yes=1;pos++;continue;}
     if(!strcmp(argv[pos],"--verbose")){verbose=1;pos++;continue;}
     if(!strcmp(argv[pos],"--source-only")){source_only=1;pos++;continue;}
+    if(!strcmp(argv[pos],"--system")){system_install=1;pos++;continue;}
     if(strcmp(argv[pos],"--recipes")&&strcmp(argv[pos],"--sources")&&
        strcmp(argv[pos],"--prefix"))break;
     if(pos+1>=argc){fputs("3pm: missing option value\n",stderr);return 2;}
@@ -348,6 +349,15 @@ int main(int argc,char **argv) {
     else if(!strcmp(argv[pos],"--sources"))sources_path=argv[pos+1];
     else prefix=argv[pos+1];
     pos+=2;
+  }
+  if(system_install){
+    if(prefix&&strcmp(prefix,"/usr/local")){
+      fputs("3pm: --system cannot be combined with a different --prefix\n",stderr);return 2;
+    }
+    prefix="/usr/local";
+    if(geteuid()!=0){
+      fputs("3pm: --system requires root; use a user prefix without root\n",stderr);return 2;
+    }
   }
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
   const char *cmd=argv[pos++];
