@@ -10,7 +10,7 @@
 #define MAX_FIELD 1024
 
 typedef struct {
-  char id[96], platform[16], kind[64], url[MAX_FIELD], format[80], state[24];
+  char id[96], platform[16], kind[64], url[MAX_FIELD], format[80], state[24], live[8];
 } Source;
 static Source sources[MAX_SOURCES];
 static size_t source_count;
@@ -43,15 +43,15 @@ static int load_sources(const char *path) {
     if (n>8192) {fprintf(stderr,"3pm: registry line %lu too long\n",line_no);result=-1;break;}
     while (n && (line[n-1]=='\n'||line[n-1]=='\r'))line[--n]=0;
     if (!*line || *line=='#')continue;
-    char *fields[7]={0};int count=0;
+    char *fields[8]={0};int count=0;
     char *cursor=line;
     fields[count++]=cursor;
-    while (*cursor && count<7) {
+    while (*cursor && count<8) {
       if (*cursor=='\t') { *cursor=0;fields[count++]=cursor+1; }
       cursor++;
     }
-    if (count!=6 || source_count>=MAX_SOURCES) {
-      fprintf(stderr,"3pm: registry line %lu must have exactly 6 fields\n",line_no);
+    if (count!=7 || source_count>=MAX_SOURCES) {
+      fprintf(stderr,"3pm: registry line %lu must have exactly 7 fields\n",line_no);
       result=-1;break;
     }
     Source *s=&sources[source_count];memset(s,0,sizeof(*s));
@@ -61,10 +61,13 @@ static int load_sources(const char *path) {
         copy_field(s->url,sizeof(s->url),fields[3])<0 ||
         copy_field(s->format,sizeof(s->format),fields[4])<0 ||
         copy_field(s->state,sizeof(s->state),fields[5])<0 ||
+        copy_field(s->live,sizeof(s->live),fields[6])<0 ||
         !valid_token(s->id) || !valid_token(s->kind) ||
         !valid_token(s->format) || !valid_url(s->url) ||
         (strcmp(s->platform,"linux") && strcmp(s->platform,"macos")) ||
-        (strcmp(s->state,"catalog") && strcmp(s->state,"metadata"))) {
+        (strcmp(s->state,"catalog") && strcmp(s->state,"metadata")) ||
+        (strcmp(s->live,"yes") && strcmp(s->live,"no")) ||
+        ((strcmp(s->state,"metadata")==0) != (strcmp(s->live,"yes")==0))) {
       fprintf(stderr,"3pm: invalid source registry entry on line %lu\n",line_no);
       result=-1;break;
     }
@@ -91,7 +94,7 @@ int threepm_registry_supports_metadata(const char *path, const char *source) {
   if (load_sources(default_path(path))<0) return -1;
   for (size_t i=0;i<source_count;i++) {
     if (!strcmp(sources[i].id,source))
-      return !strcmp(sources[i].state,"metadata") ? 1 : 0;
+      return !strcmp(sources[i].live,"yes") ? 1 : 0;
   }
   return 0;
 }
@@ -102,8 +105,8 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
     if (argc!=1) {fputs("Usage: 3pm repo SOURCE_ID\n",stderr);return 2;}
     for (size_t i=0;i<source_count;i++)if(!strcmp(sources[i].id,argv[0])) {
       const Source *s=&sources[i];
-      printf("ID: %s\nPlatform: %s\nKind: %s\nURL: %s\nMetadata format: %s\nIntegration: %s\n",
-             s->id,s->platform,s->kind,s->url,s->format,s->state);
+      printf("ID: %s\nPlatform: %s\nKind: %s\nURL: %s\nMetadata format: %s\nIntegration: %s\nLive?: %s\n",
+             s->id,s->platform,s->kind,s->url,s->format,s->state,s->live);
       return 0;
     }
     fprintf(stderr,"3pm: unknown source: %s\n",argv[0]);return 1;
@@ -114,7 +117,7 @@ int threepm_registry_command(const char *path,const char *command,int argc,char 
   size_t linux_count=0,mac_count=0,metadata_count=0;
   for (size_t i=0;i<source_count;i++) {
     if (!strcmp(sources[i].platform,"linux"))linux_count++;else mac_count++;
-    if (!strcmp(sources[i].state,"metadata"))metadata_count++;
+    if (!strcmp(sources[i].live,"yes"))metadata_count++;
   }
   if (argc==1 && !strcmp(argv[0],"--validate")) {
     printf("Source catalog valid: %zu total (%zu linux, %zu macos); live metadata adapters: %zu\n",
