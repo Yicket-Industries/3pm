@@ -74,7 +74,7 @@ grep -q '50 total (35 linux, 15 macos)' "$TMP/sources.txt"
 test "$(grep -c '^.* linux ' "$TMP/linux.txt")" -eq 35
 test "$(grep -c '^.* macos ' "$TMP/macos.txt")" -eq 15
 "$BINARY" repo arch-aur | grep -q 'Live?: no'
-"$BINARY" repo homebrew-core | grep -q 'Live?: yes'
+"$BINARY" repo homebrew-core | grep -q 'Live?: live'
 "$BINARY" repo homebrew-core | grep -q 'Integration: metadata'
 if "$BINARY" repo missing-source >/dev/null 2>&1; then
   echo 'expected unknown source failure' >&2; exit 1
@@ -88,7 +88,7 @@ printf 'same\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\tno\nsame\tm
 if "$BINARY" --sources "$TMP/duplicate.tsv" repos --validate >/dev/null 2>&1; then
   echo 'expected duplicate source failure' >&2; exit 1
 fi
-printf 'inconsistent\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\tyes\n' > "$TMP/inconsistent.tsv"
+printf 'inconsistent\tlinux\tdistro\thttps://example.com\tpkgbuild\tcatalog\tlive\n' > "$TMP/inconsistent.tsv"
 if "$BINARY" --sources "$TMP/inconsistent.tsv" repos --validate >/dev/null 2>&1; then
   echo 'expected inconsistent live status failure' >&2; exit 1
 fi
@@ -111,6 +111,12 @@ case "$url" in
     printf '{"versions":{"stable":"1.25.0"},"name":"wget"}\n' ;;
   https://formulae.brew.sh/api/cask/firefox.json)
     printf '{"token":"firefox","version":"145.0"}\n' ;;
+  https://aur.archlinux.org/rpc/v5/info/yay)
+    printf '{"version":5,"resultcount":1,"results":[{"Name":"yay","Version":"12.5.2-1"}]}\n' ;;
+  https://archlinux.org/packages/search/json/?name=tmux)
+    printf '{"version":2,"results":[{"pkgname":"tmux","pkgver":"3.6a","pkgrel":"1"}]}\n' ;;
+  https://sources.debian.org/api/src/tmux/)
+    printf '{"package":"tmux","versions":[{"version":"3.5a-3"},{"version":"3.4-1"}]}\n' ;;
   *) echo "Unexpected mock URL: $url" >&2; exit 22 ;;
 esac
 SH
@@ -121,7 +127,29 @@ PATH="$TMP/bin:$PATH" "$BINARY" query npm express | grep -q '^Latest: 5.1.0$'
 PATH="$TMP/bin:$PATH" "$BINARY" query rubygems rails | grep -q '^Latest: 8.0.2$'
 PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-core wget | grep -q '^Latest: 1.25.0$'
 PATH="$TMP/bin:$PATH" "$BINARY" query homebrew-cask firefox | grep -q '^Latest: 145.0$'
-if PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur tmux >/dev/null 2>&1; then
+
+PATH="$TMP/bin:$PATH" "$BINARY" query arch-aur yay | grep -q '^Latest: 12.5.2-1
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
+PATH="$TMP/bin:$PATH" "$BINARY" query arch-official tmux | grep -q '^Latest: 3.6a
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
+PATH="$TMP/bin:$PATH" "$BINARY" query debian tmux | grep -q '^Latest: 3.5a-3
+if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
+  echo 'invalid package name accepted' >&2; exit 1
+fi
+
+echo '3PM C tests: passed'
+
+if PATH="$TMP/bin:$PATH" "$BINARY" query nixpkgs tmux >/dev/null 2>&1; then
   echo 'catalog-only source incorrectly exposed as live' >&2; exit 1
 fi
 if PATH="$TMP/bin:$PATH" "$BINARY" query pypi '../evil' >/dev/null 2>&1; then
