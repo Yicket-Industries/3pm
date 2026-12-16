@@ -228,6 +228,12 @@ Automatic build systems: Autotools, GNU Make, CMake, Meson, Cargo. Manual recipe
 
 Installing via `make install` now also installs the bundled recipe examples to `$(datadir)/3pm/recipes` (normally `/usr/share/3pm/recipes`), enabling the packaged executable to locate recipes outside the source checkout. Explicit `--recipes` and `THREEPM_RECIPES` still override this behavior.
 
+## Development: managed installation (work in progress)
+
+New installations use a staging directory and a per-package manifest. Run `./3pm --prefix PREFIX installed` to list receipts, and `./3pm --yes --prefix PREFIX remove NAME` to remove files with unchanged hashes. Removal refuses missing manifests and known reverse dependencies, and refuses to delete locally modified files. Legacy installations without manifests cannot be safely removed by this feature.
+
+Supported build/install tools must honor `DESTDIR` during staged installation. This is intentionally strict: recipes that ignore `DESTDIR` fail rather than report an untracked success. Staging/commit and removal are **not crash-atomic** yet; partial filesystem writes need manual inspection. A user-writable prefix is strongly recommended. Linux builds also record prefix `lib` and `lib64` runtime search paths to fix errors such as tmux failing to load a 3PM-installed libevent.
+
 ## Development: hybrid installation
 
 3PM now uses a verified binary artifact if its recipe declares matching operating-system and architecture identifiers. Otherwise, it builds from pinned source archives. The source-only flag opts out of binary selection. Package receipts track successful 3PM installs in the selected prefix and skip repeated, identical recipes. An ncurses-specific compatibility retry disables optional C++ bindings after an unsuccessful build; unknown compilation failures are not patched automatically. Download progress includes bytes, rate, and ETA when the server supplies a length; compilation progress shows elapsed time without inventing a percentage. The verbose flag streams complete output, while quiet mode stores the latest command log in ~/.cache/3pm/last-build.log.

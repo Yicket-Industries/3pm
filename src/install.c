@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "install.h"
 #include "sha256.h"
+#include "pkgdb.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,7 @@ static int valid(const char *s){
  return 1;
 }
 static const char *active_prefix;
+static const char *active_stage;
 static void configure_build_environment(void){
  if(!active_prefix)return;
  char val[8192];
@@ -52,7 +54,12 @@ static void configure_build_environment(void){
  snprintf(val,sizeof(val),"-I%s/include%s%s",active_prefix,old?" ":"",old?old:"");
  setenv("CPPFLAGS",val,1);
  old=getenv("LDFLAGS");
- snprintf(val,sizeof(val),"-L%s/lib -L%s/lib64%s%s",
+ struct utsname host;
+ if(uname(&host)==0&&!strcmp(host.sysname,"Linux"))
+  snprintf(val,sizeof(val),"-L%s/lib -L%s/lib64 -Wl,-rpath,%s/lib -Wl,-rpath,%s/lib64%s%s",
+   active_prefix,active_prefix,active_prefix,active_prefix,old?" ":"",old?old:"");
+ else
+  snprintf(val,sizeof(val),"-L%s/lib -L%s/lib64%s%s",
    active_prefix,active_prefix,old?" ":"",old?old:"");
  setenv("LDFLAGS",val,1);
  old=getenv("CMAKE_PREFIX_PATH");
@@ -129,6 +136,7 @@ static int run(const char *cwd,const char *program,char *const args[]){
  if(pid==0){
   if(cwd&&chdir(cwd)<0){perror("3pm chdir");_exit(126);}
   if(cwd)configure_build_environment();
+  if(active_stage)setenv("DESTDIR",active_stage,1);
   if(!show_verbose){
    int fd=open(logfile,O_WRONLY|O_CREAT|O_TRUNC,0600);
    if(fd<0)_exit(126);
@@ -293,11 +301,13 @@ static int mark_installed(const InstallItem *p,const char *prefix){
  if(!ok||rename(tmp,receipt)<0){unlink(tmp);return fail("receipt update failed");}
  return 0;
 }
-static int install_binary(const InstallItem *p,const char *archive,const char *prefix){
+static int install_binary(const InstallItem *p,const char *archive,const char *prefix,const char *stage){
  if(archive_check(archive))return 1;
- if(mkdir_p(prefix)<0)return fail("cannot create install prefix");
+ char stageprefix[MAXPATH];
+ if(snprintf(stageprefix,sizeof(stageprefix),"%s%s",stage,prefix)>=(int)sizeof(stageprefix)||
+    mkdir_p(stageprefix)<0)return fail("cannot create binary staging prefix");
  fprintf(stderr,"[3PM] BINARY       %s (%s/%s)\n",p->name,p->binary_os,p->binary_arch);
- char *const args[]={"tar","-xzf",(char *)archive,"-C",(char *)prefix,
+ char *const args[]={"tar","-xzf",(char *)archive,"-C",stageprefix,
   NULL};
  progress_file=NULL;phase="installing";progress_name=p->name;
  return run(NULL,"tar",args);
@@ -479,11 +489,16 @@ int threepm_execute(const InstallItem *items,size_t count,const char *prefix,int
   if(download(p,cache,file,binary))return 1;
   if(!fetch_only){
    int status;
-   active_prefix=prefix;
-   if(binary)status=install_binary(p,file,prefix);
+   char staged[MAXPATH],stageprefix[MAXPATH];
+   if(path(staged,sizeof(staged),work,"stage-XXXXXX")<0||!mkdtemp(staged)||
+      snprintf(stageprefix,sizeof(stageprefix),"%s%s",staged,prefix)>=(int)sizeof(stageprefix)||
+      mkdir_p(stageprefix)<0)return fail("cannot allocate installation staging directory");
+   active_prefix=prefix;active_stage=staged;
+   if(binary)status=install_binary(p,file,prefix,staged);
    else status=build(p,file,work,prefix,0);
-   active_prefix=NULL;
+   active_stage=NULL;active_prefix=NULL;
    if(status)return status;
+   if(threepm_commit_stage(staged,prefix,p))return 1;
    if(mark_installed(p,prefix))return 1;
   }
  }

@@ -325,9 +325,9 @@ cat > "$TMP/fixture/demo-1.0/Makefile" <<'MAKE'
 all:
 	@printf 'demo compiled\n'
 install:
-	@mkdir -p "$(PREFIX)/bin"
-	@printf '#!/bin/sh\necho 3pm-demo\n' > "$(PREFIX)/bin/demo"
-	@chmod 755 "$(PREFIX)/bin/demo"
+	@mkdir -p "$(DESTDIR)$(PREFIX)/bin"
+	@printf '#!/bin/sh\necho 3pm-demo\n' > "$(DESTDIR)$(PREFIX)/bin/demo"
+	@chmod 755 "$(DESTDIR)$(PREFIX)/bin/demo"
 MAKE
 tar -czf "$TMP/demo-source.tar.gz" -C "$TMP/fixture" demo-1.0
 checksum=$(python3 - "$TMP/demo-source.tar.gz" <<'PY'
@@ -371,6 +371,83 @@ HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo
 test -x "$TMP/prefix/bin/demo"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
+HOME="$TMP/home" "$BINARY" --prefix "$TMP/prefix" installed | grep -Eq '^demo +1\.0 recompiling an identical recipe.
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reinstall.log" 2>&1
+grep -Fq 'SKIP' "$TMP/reinstall.log"
+# Losing a receipt must not force recompilation when a verified worktree exists.
+test -n "$(find "$TMP/home/.cache/3pm/build" -name '.3pm-build-ok' -print -quit)"
+rm "$TMP/prefix/share/3pm/receipts/demo"
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reuse.log" 2>&1
+grep -Fq 'reusing compiled worktree' "$TMP/reuse.log"
+test "$("$TMP/prefix/bin/demo")" = 3pm-demo
+HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/remove.log" 2>&1
+test ! -e "$TMP/prefix/bin/demo"
+HOME="$TMP/home" "$BINARY" --prefix "$TMP/prefix" installed | grep -q 'No tracked packages.'
+# A pinned, platform-matched binary should bypass source building entirely.
+os=$(uname -s)
+case "$os" in Linux) os=linux ;; Darwin) os=macos ;; esac
+arch=$(uname -m)
+[ "$arch" = arm64 ] && arch=aarch64
+mkdir -p "$TMP/binary-fixture/bin" "$TMP/binary-recipes"
+printf '#!/bin/sh\necho 3pm-binary\n' > "$TMP/binary-fixture/bin/bindemo"
+chmod +x "$TMP/binary-fixture/bin/bindemo"
+tar -czf "$TMP/binary.tar.gz" -C "$TMP/binary-fixture" bin
+binary_checksum=$(python3 - "$TMP/binary.tar.gz" <<'PY'
+import hashlib,sys
+print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())
+PY
+)
+cp "$TMP/fixture-recipes/demo.toml" "$TMP/binary-recipes/demo.toml"
+cat >> "$TMP/binary-recipes/demo.toml" <<EOF
+[binary]
+url = "https://example.test/demo-binary.tar.gz"
+sha256 = "$binary_checksum"
+os = "$os"
+arch = "$arch"
+EOF
+cat > "$TMP/bin/wget" <<'SH'
+#!/bin/sh
+out=;previous=
+for arg do
+  if [ "$previous" = '--output-document' ]; then out=$arg; fi
+  previous=$arg
+  url=$arg
+done
+case "$url" in
+  https://example.test/demo-binary.tar.gz) cp "$THREEPM_TEST_BINARY" "$out" ;;
+  https://example.test/demo.tar.gz) cp "$THREEPM_TEST_ARCHIVE" "$out" ;;
+  *) exit 8 ;;
+esac
+SH
+chmod +x "$TMP/bin/wget"
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" THREEPM_TEST_BINARY="$TMP/binary.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/binary-recipes" --prefix "$TMP/binary-prefix" install demo > "$TMP/binary.log" 2>&1
+test "$("$TMP/binary-prefix/bin/bindemo")" = 3pm-binary
+grep -Fq 'BINARY' "$TMP/binary.log"
+# A mismatched pin MUST prevent both downloads being accepted and execution.
+mkdir -p "$TMP/invalid-recipes"
+sed "s|sha256 = \"$checksum\"|sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\"|" \
+  "$TMP/fixture-recipes/demo.toml" > "$TMP/invalid-recipes/demo.toml"
+if HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+    "$BINARY" --yes --recipes "$TMP/invalid-recipes" --prefix "$TMP/wrong-prefix" install demo > "$TMP/reject.log" 2>&1; then
+  echo "mismatched pinned source hash was accepted" >&2; exit 1
+fi
+grep -q 'SHA-256 mismatch' "$TMP/reject.log"
+test ! -e "$TMP/wrong-prefix/bin/demo"
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" fetch demo
+
+echo '3PM C tests: passed'
+
+# A modified owned file must not be silently deleted.
+printf '\n# changed locally\n' >> "$TMP/prefix/bin/demo"
+if HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/remove-rejected.log" 2>&1; then
+  echo "modified installed file was removed" >&2; exit 1
+fi
+grep -Fq 'installed files changed' "$TMP/remove-rejected.log"
+sed -i '/# changed locally/d' "$TMP/prefix/bin/demo"
 # Installed receipt should prevent recompiling an identical recipe.
 HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reinstall.log" 2>&1

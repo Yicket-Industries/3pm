@@ -2,6 +2,7 @@
 #include "registry.h"
 #include "remote.h"
 #include "install.h"
+#include "pkgdb.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -309,6 +310,8 @@ static void help(void) {
   puts("3PM | Verified source builds");
   puts("Usage: 3pm [--recipes DIR] [--prefix DIR] [--yes] <command> [args]");
   puts("  list                 Show locally registered packages");
+  puts("  installed            List packages installed by 3PM");
+  puts("  remove NAME          Remove tracked package (blocks reverse dependencies)");
   puts("  search TEXT          Search package names");
   puts("  source NAME          Show provenance for a package");
   puts("  plan NAME [...]      Print dependency-ordered JSON dry-run plan\n  fetch NAME [...]     Download and verify source archives\n  install NAME [...]   Build and install packages in dependency order");
@@ -349,6 +352,18 @@ int main(int argc,char **argv) {
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
   const char *cmd=argv[pos++];
   if(!strcmp(cmd,"version")||!strcmp(cmd,"--version")){printf("3pm %s\n",THREEPM_BUILD_VERSION);return 0;}
+  if(!strcmp(cmd,"installed")||!strcmp(cmd,"remove")){
+    char destination[PATH_SIZE];
+    if(!prefix){
+      const char *home=getenv("HOME");
+      if(!home||home[0]!='/'){fputs("3pm: HOME must be an absolute path\n",stderr);return 2;}
+      if(snprintf(destination,sizeof(destination),"%s/.local/3pm",home)>=(int)sizeof(destination))return 2;
+      prefix=destination;
+    }
+    if(!strcmp(cmd,"installed"))return argc==pos?threepm_installed_list(prefix):2;
+    if(argc-pos!=1){fputs("Usage: 3pm remove NAME\n",stderr);return 2;}
+    return threepm_remove(prefix,argv[pos],yes);
+  }
   if(!strcmp(cmd,"repos") || !strcmp(cmd,"repo") || !strcmp(cmd,"probe"))
     return threepm_registry_command(sources_path,cmd,argc-pos,argv+pos);
   if(!strcmp(cmd,"query")){
@@ -404,7 +419,7 @@ int main(int argc,char **argv) {
         Package *p=&packages[ordered[i]];
         items[i]=(InstallItem){p->name,p->version,p->archive,p->hash,p->build_system,p->recipe_hash,
           p->binary_url,p->binary_hash,p->binary_os,p->binary_arch,
-          p->configure_args,p->configure_arg_count};
+          p->configure_args,p->configure_arg_count,p->runtime,p->runtime_count};
       }
       int status=threepm_execute(items,(size_t)ordered_count,prefix,!strcmp(cmd,"fetch"),yes,verbose,source_only);
       free(items);return status;
