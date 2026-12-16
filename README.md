@@ -28,6 +28,8 @@ By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm
 
 ## On-demand recipe drafts (development)
 
+The generator uses `registry/sources.tsv` as the source-ID authority, with distinct archive-capable adapters for GNU FTP, PyPI, crates.io and Homebrew core. An upstream version lookup from another of the 50 sources is **not** treated as sufficient evidence for a downloadable build recipe. Source inspection detects known build files and dependency indicators, along with candidate toolchains and per-engine build commands; it never evaluates upstream scripts. Unsupported or ambiguous sources fail closed. Dependencies remain unresolved until reviewed.
+
 3PM includes a limited **review-first** generator using verified HTTPS downloads:
 
 ```sh

@@ -382,6 +382,58 @@ def self_test():
                     "archive":"https://ftp.gnu.org/gnu/hello/hello-1.0.tar.gz",
                     "sha256":"a"*64}, info, "unresolved dependencies")
     assert 'system = "autotools"' in draft and "unresolved dependencies" in draft
+
+    # Exercise the real discovery->download->inspect->draft pipeline offline.
+    # No upstream code is executed and no remote network is required.
+    from unittest.mock import patch
+
+    class FakeResponse:
+        def __init__(self, url, payload):
+            self.url = url
+            self.stream = io.BytesIO(payload)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            self.stream.close()
+
+        def geturl(self):
+            return self.url
+
+        def read(self, n=-1):
+            return self.stream.read(n)
+
+    payload = data.getvalue()
+    fixture = {
+        "https://ftp.gnu.org/gnu/hello/":
+            b'<a href="hello-1.0.tar.gz">release</a>',
+        "https://ftp.gnu.org/gnu/hello/hello-1.0.tar.gz": payload,
+    }
+
+    def mock_urlopen(request, timeout=None):
+        url = request.full_url
+        if url not in fixture:
+            raise ValueError(f"unexpected network request: {url}")
+        return FakeResponse(url, fixture[url])
+
+    with tempfile.TemporaryDirectory() as td:
+        with patch(__name__ + ".urlopen", side_effect=mock_urlopen):
+            report = produce("gnu-ftp", "hello", Path(td), DEFAULT_CATALOG)
+        recipe = (Path(td) / "hello.toml").read_text()
+        analysis = json.loads((Path(td) / "hello.analysis.json").read_text())
+        assert report["native_dependency_resolution"] == "unresolved"
+        assert 'reviewed = false' in recipe
+        assert analysis["source_inspection"]["system"] == "autotools"
+        assert analysis["sha256"] == hashlib.sha256(payload).hexdigest()
+        assert (Path(td) / "archives" / "hello-1.0.tar.gz").read_bytes() == payload
+        try:
+            produce("unsupported-source", "hello", Path(td), DEFAULT_CATALOG)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("unknown source was accepted")
+
     print("3PM metadata/recipe inspection tests: passed")
 
 
