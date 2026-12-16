@@ -1,4 +1,5 @@
 #include "sha256.h"
+#include "registry.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -251,20 +252,27 @@ static void help(void) {
   puts("  source NAME          Show provenance for a package");
   puts("  install NAME [...]   Print dependency-ordered JSON dry-run plan");
   puts("  verify NAME FILE     Verify source archive SHA-256");
+  puts("  repos [linux|macos|--validate] List and validate 50 registered sources");
+  puts("  repo SOURCE_ID       Show source provenance and adapter status");
   puts("  version              Print build version");
   puts("No package downloads, builds, installation, or system modifications.");
 }
 int main(int argc,char **argv) {
   const char *directory=getenv("THREEPM_RECIPES");
   if(!directory||!*directory)directory="./examples";
+  const char *sources_path=NULL;
   int pos=1;
-  while(pos<argc && !strcmp(argv[pos],"--recipes")){
-    if(pos+1>=argc){fputs("3pm: missing recipes path\n",stderr);return 2;}
-    directory=argv[pos+1];pos+=2;
+  while(pos<argc && (!strcmp(argv[pos],"--recipes") || !strcmp(argv[pos],"--sources"))){
+    if(pos+1>=argc){fputs("3pm: missing path for option\n",stderr);return 2;}
+    if(!strcmp(argv[pos],"--recipes"))directory=argv[pos+1];
+    else sources_path=argv[pos+1];
+    pos+=2;
   }
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
   const char *cmd=argv[pos++];
   if(!strcmp(cmd,"version")){puts("3pm 0.1.0-c");return 0;}
+  if(!strcmp(cmd,"repos") || !strcmp(cmd,"repo"))
+    return threepm_registry_command(sources_path,cmd,argc-pos,argv+pos);
   if(load_catalog(directory)<0){fprintf(stderr,"3pm: %s\n",error_message);return 1;}
   qsort(packages,(size_t)package_count,sizeof(Package),compare_packages);
   if(!strcmp(cmd,"list")){
