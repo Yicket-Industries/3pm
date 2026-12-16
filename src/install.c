@@ -12,6 +12,9 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <time.h>
+#include <sys/utsname.h>
+#include <signal.h>
 #define MAXPATH 4096
 static int fail(const char *msg){fprintf(stderr,"[3PM] ERROR: %s\n",msg);return 1;}
 static int path(char *dst,size_t size,const char *a,const char *b){
@@ -56,16 +59,103 @@ static void configure_build_environment(void){
  snprintf(val,sizeof(val),"%s%s%s",active_prefix,old?":":"",old?old:"");
  setenv("CMAKE_PREFIX_PATH",val,1);
 }
+static int show_verbose=0;
+static const char *progress_file=NULL;
+static const char *phase="working";
+static const char *progress_name="package";
+static char logfile[MAXPATH];
+static double now_seconds(void){
+ struct timespec t={0};
+ clock_gettime(CLOCK_MONOTONIC,&t);
+ return (double)t.tv_sec+(double)t.tv_nsec/1e9;
+}
+static long long content_length(const char *file){
+ FILE *f=fopen(file,"r");
+ if(!f)return -1;
+ char line[1024];long long bytes=-1;
+ while(fgets(line,sizeof(line),f)){
+  const char *p=strstr(line,"Length:");
+  if(p){long long n=atoll(p+7);if(n>0)bytes=n;}
+  p=strstr(line,"Content-Length:");
+  if(p){long long n=atoll(p+15);if(n>0)bytes=n;}
+ }
+ fclose(f);return bytes;
+}
+static void bar(double spent){
+ if(show_verbose || !isatty(STDERR_FILENO))return;
+ if(progress_file){
+  struct stat st;long long size=0;
+  if(stat(progress_file,&st)==0 && st.st_size>=0)size=st.st_size;
+  long long total=content_length(logfile);
+  double rate=spent>0?(double)size/1048576.0/spent:0;
+  if(total>0){
+   double pct=100.0*(double)size/(double)total;
+   if(pct>100)pct=100;
+   int filled=(int)(pct/5.0);
+   char cells[21];
+   for(int i=0;i<20;i++)cells[i]=i<filled?'#':'-';
+   cells[20]=0;
+   double eta=(rate>0&&size<total)?((double)(total-size)/1048576.0/rate):0;
+   fprintf(stderr,"\r[3PM] %-11s %-12s [%s] %5.1f%% %.1f/%.1f MiB %.1f MiB/s ETA %.0fs elapsed %.0fs  ",
+     phase,progress_name,cells,pct,(double)size/1048576.0,(double)total/1048576.0,rate,eta,spent);
+  }else
+   fprintf(stderr,"\r[3PM] %-11s %-12s %.1f MiB %.1f MiB/s elapsed %.0fs (size unknown)   ",
+     phase,progress_name,(double)size/1048576.0,rate,spent);
+ }else{
+  fprintf(stderr,"\r[3PM] %-11s %-12s elapsed %.0fs (build progress indeterminate)     ",
+          phase,progress_name,spent);
+ }
+ fflush(stderr);
+}
+static void print_log_tail(void){
+ FILE *f=fopen(logfile,"r");if(!f)return;
+ char *lines[12]={0};char line[2048];size_t pos=0;
+ while(fgets(line,sizeof(line),f)){
+  free(lines[pos]);
+  lines[pos]=strdup(line);
+  pos=(pos+1)%12;
+ }
+ fclose(f);
+ fprintf(stderr,"\n[3PM] Last build log lines (%s):\n",logfile);
+ for(size_t i=0;i<12;i++){
+  size_t at=(pos+i)%12;
+  if(lines[at])fputs(lines[at],stderr);
+  free(lines[at]);
+ }
+}
 static int run(const char *cwd,const char *program,char *const args[]){
+ double start=now_seconds();
  pid_t pid=fork();if(pid<0)return fail("fork failed");
  if(pid==0){
   if(cwd&&chdir(cwd)<0){perror("3pm chdir");_exit(126);}
   if(cwd)configure_build_environment();
+  if(!show_verbose){
+   int fd=open(logfile,O_WRONLY|O_CREAT|O_TRUNC,0600);
+   if(fd<0)_exit(126);
+   if(dup2(fd,STDOUT_FILENO)<0||dup2(fd,STDERR_FILENO)<0)_exit(126);
+   close(fd);
+  }
   execvp(program,args);perror(program);_exit(127);
  }
- int status=0;pid_t w;
- do{w=waitpid(pid,&status,0);}while(w<0&&errno==EINTR);
- return w<0||!WIFEXITED(status)||WEXITSTATUS(status)!=0?fail("build command failed"):0;
+ int status=0;pid_t w=-1;
+ for(;;){
+  w=waitpid(pid,&status,WNOHANG);
+  if(w==pid)break;
+  if(w<0){if(errno==EINTR)continue;break;}
+  bar(now_seconds()-start);
+  struct timespec interval={0,250000000L};
+  nanosleep(&interval,NULL);
+ }
+ if(!show_verbose&&isatty(STDERR_FILENO))fputc('\n',stderr);
+ if(w<0||!WIFEXITED(status)||WEXITSTATUS(status)!=0){
+  fprintf(stderr,"[3PM] %s failed (exit %d)\n",program,
+          w<0?128:WIFEXITED(status)?WEXITSTATUS(status):128);
+  if(!show_verbose)print_log_tail();
+  return 1;
+ }
+ if(!show_verbose&&!isatty(STDERR_FILENO))
+  fprintf(stderr,"[3PM] %-11s %s completed in %.1fs\n",phase,progress_name,now_seconds()-start);
+ return 0;
 }
 static int archive_check(const char *archive){
  /* Reject symlinks, hardlinks, device nodes and other special tar entries. */
