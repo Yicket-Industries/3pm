@@ -36,7 +36,7 @@ pypi	linux	language	https://pypi.org	pypi	metadata	live
 crates-io	linux	language	https://crates.io	cargo	metadata	live
 homebrew-core	macos	mac-packages	https://github.com/Homebrew/homebrew-core	brew-formula	metadata	live
 homebrew-cask	macos	mac-apps	https://github.com/Homebrew/homebrew-cask	brew-cask	metadata	live
-macports	macos	mac-packages	https://github.com/macports/macports-ports	portfile	catalog	no
+macports	macos	mac-packages	https://github.com/macports/macports-ports	portfile	metadata	live
 fink	macos	mac-packages	https://github.com/fink/fink-distributions	fink-info	catalog	no
 pkgsrc	macos	cross-platform	https://github.com/NetBSD/pkgsrc	pkgsrc-makefile	catalog	no
 conda-forge	macos	cross-platform	https://github.com/conda-forge/staged-recipes	conda-meta	catalog	no
@@ -47,5 +47,5 @@ flakehub	macos	cross-platform	https://flakehub.com	nix-flake	catalog	no
 npm	macos	language	https://www.npmjs.com	npm	metadata	live
 rubygems	macos	language	https://rubygems.org	gem	metadata	live
 luarocks	macos	language	https://luarocks.org	luarocks	catalog	no
-cpan	macos	language	https://www.cpan.org	cpan	catalog	no
-maven-central	macos	language	https://repo.maven.apache.org/maven2	maven	catalog	no
+cpan	macos	language	https://www.cpan.org	cpan	metadata	live
+maven-central	macos	language	https://repo.maven.apache.org/maven2	maven	metadata	live
