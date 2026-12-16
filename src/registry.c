@@ -87,6 +87,14 @@ static const char *default_path(const char *path) {
   if (fp) {fclose(fp);return "./registry/sources.tsv";}
   return "/usr/local/share/3pm/sources.tsv";
 }
+int threepm_registry_supports_metadata(const char *path, const char *source) {
+  if (load_sources(default_path(path))<0) return -1;
+  for (size_t i=0;i<source_count;i++) {
+    if (!strcmp(sources[i].id,source))
+      return !strcmp(sources[i].state,"metadata") ? 1 : 0;
+  }
+  return 0;
+}
 int threepm_registry_command(const char *path,const char *command,int argc,char **argv) {
   const char *where=default_path(path);
   if (load_sources(where)<0) return 1;
