@@ -99,7 +99,9 @@ static int build(const InstallItem *p,const char *archive,const char *work,const
  char src[MAXPATH],name[300],opt[MAXPATH];
  if(snprintf(name,sizeof(name),"%s-%s",p->name,p->version)>=(int)sizeof(name)||
     path(src,sizeof(src),work,name)<0)return fail("build path too long");
- if(mkdir(src,0700)<0)return fail("build directory already exists; refusing to reuse it");
+ if(strlen(src)+8>=sizeof(src))return fail("build path too long");
+  strcat(src,"-XXXXXX");
+  if(!mkdtemp(src))return fail("cannot allocate fresh build directory");
  if(archive_check(archive))return 1;
  fprintf(stderr,"[3PM] EXTRACTING   %s\n",p->name);
  char *const tarargs[]={"tar","--extract","--gzip","--file",(char *)archive,

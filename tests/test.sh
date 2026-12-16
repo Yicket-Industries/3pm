@@ -97,7 +97,16 @@ fi
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/wget" <<'SH'
 #!/bin/sh
-for url do :; done
+for arg do
+  [ "$arg" = '--server-response' ] && probe_mode=yes
+  url=$arg
+done
+if [ "${probe_mode:-}" = yes ]; then
+  case "$url" in
+    https://aur.archlinux.org) printf '  HTTP/1.1 200 OK\n' >&2; exit 0 ;;
+    *) exit 8 ;;
+  esac
+fi
 case "$url" in
   'https://pypi.org/pypi/requests/json') printf '%b' '{"info":{"version":"2.32.5"}}' ;;
   'https://crates.io/api/v1/crates/serde') printf '%b' '{"crate":{"newest_version":"1.0.228"}}' ;;
@@ -298,4 +307,60 @@ test -f "$TMP/stage/usr/share/3pm/sources.tsv"
 "$TMP/stage/usr/bin/3pm" --sources "$TMP/stage/usr/share/3pm/sources.tsv" repos --validate | grep -q '50 total'
 make -s uninstall DESTDIR="$TMP/stage"
 test ! -e "$TMP/stage/usr/bin/3pm"
+# Offline end-to-end source installation: pinned archive, make, install and
+# unattended mode are tested without modifying the host system.
+mkdir -p "$TMP/fixture/demo-1.0" "$TMP/fixture-recipes" "$TMP/home"
+cat > "$TMP/fixture/demo-1.0/Makefile" <<'MAKE'
+all:
+	@printf 'demo compiled\n'
+install:
+	@mkdir -p "$(PREFIX)/bin"
+	@printf '#!/bin/sh\necho 3pm-demo\n' > "$(PREFIX)/bin/demo"
+	@chmod 755 "$(PREFIX)/bin/demo"
+MAKE
+tar -czf "$TMP/demo-source.tar.gz" -C "$TMP/fixture" demo-1.0
+checksum=$(python3 - "$TMP/demo-source.tar.gz" <<'PY'
+import hashlib,sys
+print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())
+PY
+)
+cat > "$TMP/fixture-recipes/demo.toml" <<EOF
+[package]
+name = "demo"
+version = "1.0"
+[recipe]
+repository = "3pm-test"
+revision = 1
+[source]
+repository = "3pm-test"
+origin = "https://example.test/demo"
+archive = "https://example.test/demo.tar.gz"
+sha256 = "$checksum"
+[dependencies]
+runtime = []
+build = []
+[build]
+system = "make"
+EOF
+cat > "$TMP/bin/wget" <<'SH'
+#!/bin/sh
+out=
+previous=
+for arg do
+  if [ "$previous" = '--output-document' ]; then out=$arg; fi
+  previous=$arg
+  url=$arg
+done
+[ "$url" = 'https://example.test/demo.tar.gz' ] || exit 8
+[ -n "$out" ] || exit 2
+cp "$THREEPM_TEST_ARCHIVE" "$out"
+SH
+chmod +x "$TMP/bin/wget"
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo
+test -x "$TMP/prefix/bin/demo"
+test "$("$TMP/prefix/bin/demo")" = 3pm-demo
+HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
+  "$BINARY" --yes --recipes "$TMP/fixture-recipes" fetch demo
+
 echo '3PM C tests: passed'
