@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="3PM is a native C11 package manager for Linux From Scratch, with macOS compatibility work. Read the commands, source policies, and build instructions.">
+<meta name="theme-color" content="#e8e9e5">
+<title>3PM: package manager handbook</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to documentation</a>
+<header class="masthead">
+  <div class="mast-inner">
+    <div class="identity"><a class="wordmark" href="./">3PM</a><span class="identity-note">The Missing Package Manager<br>for Linux From Scratch</span></div>
+    <div class="mast-links"><a href="https://github.com/Yicket-Industries/3pm">Source repository</a><a href="https://github.com/Yicket-Industries/3pm/issues">Report an issue</a></div>
+  </div>
+</header>
+<div class="page">
+<aside class="sidenav" aria-label="Documentation sections">
+  <div class="nav-caption">CONTENTS</div>
+  <a href="#overview">Overview</a><a href="#install">Build 3PM</a><a href="#commands">Command reference</a><a href="#recipes">Recipes &amp; sources</a><a href="#channels">Development channels</a><a href="#limitations">Known limitations</a>
+  <div class="nav-rule"></div>
+  <div class="nav-caption">PROJECT</div>
+  <a href="https://github.com/Yicket-Industries/3pm/tree/main/examples">Example recipes <span>↗</span></a>
+  <a href="https://github.com/Yicket-Industries/3pm/blob/main/CONTRIBUTING.md">Contributing <span>↗</span></a>
+  <a href="https://github.com/Yicket-Industries/3pm/actions">Build checks <span>↗</span></a>
+</aside>
+<main id="content" class="manual">
+  <section id="overview" class="intro">
+    <div class="edition"><span>3PM HANDBOOK</span><span>Work in progress · C11 / Autotools</span></div>
+    <h1>A package manager for systems you build yourself.</h1>
+    <p class="opening">3PM is a native package-manager project for <strong>Linux From Scratch</strong>, with macOS support under development. It keeps recipe metadata readable, tracks where sources come from, and verifies downloaded archives before installation.</p>
+    <p>It is still experimental. The command-line tools and source registry exist; the installer, package-state tracking and binary support are being developed and tested. This page describes the project without treating an unfinished feature as a release.</p>
+    <div class="facts" aria-label="Project facts"><div><b>50</b><span>curated upstream sources</span></div><div><b>35 / 15</b><span>Linux-oriented / macOS-compatible</span></div><div><b>5</b><span>build systems targeted</span></div></div>
+    <div class="notice"><strong>Development status.</strong> Do not assume installations are reversible or conflict-free. Inspect recipes before running them, especially with elevated privileges.</div>
+  </section>
+  <section id="install">
+    <h2>Build 3PM</h2>
+    <p>A checkout requires Autoconf, Automake, a C compiler, Make, and GNU Wget. Run these commands in a shell:</p>
+    <div class="codehead"><span>shell</span><button class="copy" type="button" data-copy="setup">Copy</button></div>
+    <pre id="setup"><code>git clone https://github.com/Yicket-Industries/3pm.git
+cd 3pm
+./autogen.sh
+./configure
+make
+./3pm --help</code></pre>
+    <p>The source checkout runs directly with <code>./3pm</code>. <code>sudo make install</code> installs the CLI and default registries under <code>/usr</code>. That command installs <em>3PM itself</em>, not packages requested through 3PM.</p>
+  </section>
+  <section id="commands">
+    <h2>Command reference</h2>
+    <p>Use <code>./3pm</code> from the checkout, or <code>3pm</code> if installed on your PATH. Not all commands are stable.</p>
+    <div class="reference-table" role="region" aria-label="Command reference" tabindex="0">
+    <table><thead><tr><th>Command</th><th>Purpose</th></tr></thead><tbody>
+      <tr><td><code>3pm repos</code></td><td>List known upstream source registries.</td></tr>
+      <tr><td><code>3pm repos --validate</code></td><td>Validate the source registry format.</td></tr>
+      <tr><td><code>3pm repo SOURCE</code></td><td>Inspect one source definition.</td></tr>
+      <tr><td><code>3pm query SOURCE PACKAGE</code></td><td>Query package metadata from a supported upstream.</td></tr>
+      <tr><td><code>3pm list</code></td><td>List locally available package recipes.</td></tr>
+      <tr><td><code>3pm search NAME</code></td><td>Search names in the local recipe catalog.</td></tr>
+      <tr><td><code>3pm source NAME</code></td><td>Show recipe source and checksum information.</td></tr>
+      <tr><td><code>3pm plan NAME</code></td><td>Produce a dependency-aware installation plan without installing.</td></tr>
+      <tr><td><code>3pm fetch NAME</code></td><td>Download and verify pinned package archives. Experimental.</td></tr>
+      <tr><td><code>3pm install NAME</code></td><td>Build or install packages from recipes. Experimental.</td></tr>
+      <tr><td><code>3pm verify NAME FILE</code></td><td>Compare a file against the recipe's SHA-256 checksum.</td></tr>
+    </tbody></table></div>
+    <p class="table-note">Some installer switches are present only in the development branch. Check <code>3pm --help</code> for the version you are running.</p>
+  </section>
+  <section id="recipes">
+    <h2>Recipes and upstream sources</h2>
+    <p>Recipes describe a package version, pinned source archive, build system, and dependencies. Source registries are a separate catalog; <strong>finding a source does not mean a compatible binary package is available</strong>.</p>
+    <div class="codehead"><span>illustrative recipe structure</span></div>
+    <pre><code>[package]
+name = "tmux"
+version = "3.6a"
+
+[source]
+archive = "https://…"
+sha256 = "…"
+
+[dependencies]
+runtime = ["libevent", "ncurses"]
+build = ["make"]
+
+[build]
+system = "autotools"</code></pre>
+    <p>The complete example recipes are in <a href="https://github.com/Yicket-Industries/3pm/tree/main/examples">the repository</a>. Use the files themselves as the source of truth; the example above is shortened for readability.</p>
+  </section>
+  <section id="channels">
+    <h2>Development channels</h2>
+    <p>Branches represent maturity rather than time elapsed. Features can be abandoned, revised, or moved without having to pass every stage.</p>
+    <div class="branch-list">
+      <div><code>experimental</code><span>Unproven ideas and prototypes.</span></div>
+      <div><code>development</code><span>Features actively being implemented.</span></div>
+      <div><code>alpha</code><span>Working features under early testing.</span></div>
+      <div><code>nightly</code><span>Tested and confirmed, not yet mature for beta.</span></div>
+      <div><code>beta</code><span>Stabilization and compatibility work.</span></div>
+      <div><code>main</code><span>Release-ready changes.</span></div>
+    </div>
+    <p>Platform-specific work also lives on <code>linux-spc</code>, <code>macos-spc</code>, <code>mac-ci</code>, and <code>wintest</code>.</p>
+  </section>
+  <section id="limitations">
+    <h2>Known limitations</h2>
+    <p>3PM is not a drop-in replacement for Pacman, DNF, or an LFS maintenance guide. Package removal, rollback, ABI compatibility checks, installed-file conflict handling, and a trusted binary package distribution network are not finished.</p>
+    <p>For known bugs, test runs, and proposed fixes, see <a href="https://github.com/Yicket-Industries/3pm/issues">GitHub Issues</a>. To contribute, start with the <a href="https://github.com/Yicket-Industries/3pm/blob/main/CONTRIBUTING.md">contribution guide</a>.</p>
+  </section>
+  <footer class="foot"><span>3PM / Yicket Industries</span><span>Documentation for a project in development.</span><a href="#overview">Back to top ↑</a></footer>
+</main>
+</div>
+<script src="site.js"></script>
+</body></html>
