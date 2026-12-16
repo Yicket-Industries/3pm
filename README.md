@@ -42,7 +42,7 @@ Use `make install PREFIX=/usr` on an LFS system when appropriate. You can also r
 
 ## Repository sources
 
-3PM now includes a **curated catalog of 50 upstream package sources**: **35 Linux-oriented** and **15 macOS-compatible**. See [the complete source list](registry/sources.tsv). Each entry records its identifier, target platform, repository kind, HTTPS URL, metadata format, and integration state.
+3PM includes a **curated catalog of 50 upstream package sources**: **35 Linux-oriented** and **15 macOS-compatible**. See [the complete source list](registry/sources.tsv).
 
 ```sh
 ./3pm repos
@@ -54,8 +54,6 @@ Use `make install PREFIX=/usr` on an LFS system when appropriate. You can also r
 ```
 
 You can use `--sources /path/to/sources.tsv` or the `THREEPM_SOURCES` environment variable to point to another catalog. `make install` installs the catalog under `$(PREFIX)/share/3pm`.
-
-**Current scope:** these are *registered source identities*, **not 50 functioning package adapters**. All entries currently have `catalog` status. There is no network indexing, source conversion, dependency import, or executable installation from any of these repositories yet. Also, platform describes where we intend to consume the source: some sources listed under macOS (like npm and RubyGems) are cross-platform. A package recipe must still be adapted and verified for its target OS and ABI.
 
 ## Package provenance
 
