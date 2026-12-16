@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate a reviewable, checksum-pinned 3PM recipe from supported upstream sources.
+"""Discover source archives, inspect build metadata and produce auditable 3PM drafts.
 
-This tool NEVER executes source code and NEVER installs a generated recipe.
-Supported adapters: GNU FTP directory listings; PyPI JSON source distributions.
+Never execute upstream code. The 50-source registry is the authority for source IDs;
+only adapters with verified archive provenance may produce installable drafts.
 """
 import argparse
 import hashlib
@@ -18,8 +18,11 @@ from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 
 LIMIT = 512 * 1024 * 1024
-IDENTITY = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,119}$")
-VERSION = re.compile(r"^[0-9]+(?:\.[0-9]+){1,4}$")
+IDENTITY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,119}$")
+SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
+NATIVE_ADAPTERS = {"gnu-ftp", "pypi", "crates-io", "homebrew-core"}
+BUILD_FILES = ("configure", "CMakeLists.txt", "meson.build", "Cargo.toml", "Makefile")
+DEFAULT_CATALOG = Path(__file__).resolve().parents[1] / "registry" / "sources.tsv"
 
 
 class Links(HTMLParser):
@@ -29,196 +32,342 @@ class Links(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag == "a":
-            href = dict(attrs).get("href")
-            if href:
-                self.links.append(href)
+            target = dict(attrs).get("href")
+            if target:
+                self.links.append(target)
 
 
-def fetch(url, limit=2_000_000):
-    request = Request(url, headers={"User-Agent": "3PM-recipe-draft/0.2"})
-    with urlopen(request, timeout=30) as response:
-        if urlparse(response.geturl()).scheme != "https":
-            raise ValueError("insecure URL redirect")
+def catalog(path):
+    sources = {}
+    with path.open(encoding="utf-8") as source:
+        for line in source:
+            if not line.strip() or line.startswith("#"):
+                continue
+            fields = line.rstrip("\r\n").split("\t")
+            if len(fields) != 7 or fields[0] in sources:
+                raise ValueError("invalid or duplicate source catalog entry")
+            sources[fields[0]] = {"platform": fields[1], "kind": fields[2],
+                                  "origin": fields[3], "format": fields[4],
+                                  "state": fields[5], "live": fields[6]}
+    return sources
+
+
+def https_url(url):
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and bool(parsed.hostname) and not parsed.username and not parsed.password
+
+
+def fetch(url, limit=8_000_000):
+    if not https_url(url):
+        raise ValueError("non-HTTPS source rejected")
+    with urlopen(Request(url, headers={"User-Agent": "3PM-metadata/0.3"}), timeout=30) as response:
+        if not https_url(response.geturl()):
+            raise ValueError("insecure metadata redirect")
         payload = response.read(limit + 1)
     if len(payload) > limit:
-        raise ValueError("metadata exceeds size limit")
+        raise ValueError("metadata size limit exceeded")
     return payload
 
 
 def gnu_source(name):
     origin = f"https://ftp.gnu.org/gnu/{quote(name)}/"
-    parser = Links()
-    parser.feed(fetch(origin).decode("utf-8", errors="replace"))
-    candidates = []
-    pattern = re.compile(rf"^{re.escape(name)}-(\d+(?:\.\d+){{1,4}})\.tar\.gz$")
-    for link in parser.links:
-        match = pattern.fullmatch(link)
-        if match and VERSION.fullmatch(match.group(1)):
-            candidates.append((tuple(map(int, match.group(1).split("."))), match.group(1), link))
-    if not candidates:
-        raise ValueError("no stable .tar.gz GNU release found")
-    _, version, filename = max(candidates)
-    return {
-        "name": name, "version": version, "origin": origin,
-        "archive": origin + quote(filename), "hash": None,
-        "repository": "gnu-ftp",
-    }
+    links = Links()
+    links.feed(fetch(origin).decode("utf-8", errors="replace"))
+    releases = []
+    pat = re.compile(rf"^{re.escape(name)}-(\d+(?:\.\d+)+)\.tar\.gz$")
+    for link in links.links:
+        m = pat.fullmatch(link)
+        if m:
+            releases.append((tuple(map(int, m.group(1).split("."))), m.group(1), link))
+    if not releases:
+        raise ValueError("no stable GNU .tar.gz archive found")
+    _, version, archive = max(releases)
+    return {"name": name, "version": version, "origin": origin,
+            "archive": origin + quote(archive), "sha256": None, "source": "gnu-ftp",
+            "source_dependencies": [], "metadata_status": "partial"}
 
 
 def pypi_source(name):
-    data = json.loads(fetch(f"https://pypi.org/pypi/{quote(name)}/json", 10_000_000))
-    version = str(data["info"]["version"])
-    if not IDENTITY.fullmatch(version):
-        raise ValueError("PyPI version cannot be represented by 3PM")
-    sources = [u for u in data.get("urls", []) if u.get("packagetype") == "sdist"
-               and str(u.get("filename", "")).endswith(".tar.gz")]
-    if not sources:
-        raise ValueError("no compatible PyPI source tarball found")
-    chosen = sources[0]
-    return {
-        "name": name, "version": version,
-        "origin": f"https://pypi.org/project/{quote(name)}/",
-        "archive": chosen["url"], "hash": chosen["digests"]["sha256"],
-        "repository": "pypi",
-    }
+    d = json.loads(fetch(f"https://pypi.org/pypi/{quote(name)}/json", 10_000_000))
+    version = str(d["info"]["version"])
+    files = [v for v in d.get("urls", []) if v.get("packagetype") == "sdist"
+             and str(v.get("filename", "")).endswith(".tar.gz")]
+    if not files:
+        raise ValueError("PyPI has no source .tar.gz for this release")
+    source = files[0]
+    return {"name": name, "version": version,
+            "origin": f"https://pypi.org/project/{quote(name)}/",
+            "archive": source["url"], "sha256": source["digests"]["sha256"],
+            "source": "pypi",
+            "source_dependencies": d.get("info", {}).get("requires_dist") or [],
+            "metadata_status": "partial"}
 
 
-def download(url, destination, expected=None):
-    if urlparse(url).scheme != "https":
-        raise ValueError("non-HTTPS archive rejected")
-    request = Request(url, headers={"User-Agent": "3PM-recipe-draft/0.2"})
+def crates_source(name):
+    data = json.loads(fetch(f"https://crates.io/api/v1/crates/{quote(name)}"))
+    version = str(data["crate"]["newest_version"])
+    dep_endpoint = f"https://crates.io/api/v1/crates/{quote(name)}/{quote(version)}/dependencies"
+    dependencies = json.loads(fetch(dep_endpoint)).get("dependencies", [])
+    archive = f"https://static.crates.io/crates/{quote(name)}/{quote(name)}-{quote(version)}.crate"
+    return {"name": name, "version": version, "origin": f"https://crates.io/crates/{quote(name)}",
+            "archive": archive, "sha256": None, "source": "crates-io",
+            "source_dependencies": [
+                {"name": d.get("crate_id"), "requirement": d.get("req"),
+                 "kind": d.get("kind"), "optional": d.get("optional"),
+                 "target": d.get("target")}
+                for d in dependencies], "metadata_status": "partial"}
+
+
+def homebrew_source(name):
+    data = json.loads(fetch(f"https://formulae.brew.sh/api/formula/{quote(name)}.json"))
+    stable = data.get("urls", {}).get("stable", {})
+    url = stable.get("url")
+    digest = stable.get("checksum")
+    if not url or not digest or not SHA256.fullmatch(digest):
+        raise ValueError("Homebrew formula has no pinned stable source tarball")
+    if not url.endswith((".tar.gz", ".tgz")):
+        raise ValueError("Homebrew archive format not yet supported")
+    return {"name": name, "version": str(data["versions"]["stable"]),
+            "origin": data.get("homepage") or f"https://formulae.brew.sh/formula/{quote(name)}",
+            "archive": url, "sha256": digest, "source": "homebrew-core",
+            "source_dependencies": data.get("dependencies", []),
+            "build_dependencies": data.get("build_dependencies", []),
+            "metadata_status": "partial"}
+
+
+ADAPTERS = {"gnu-ftp": gnu_source, "pypi": pypi_source,
+            "crates-io": crates_source, "homebrew-core": homebrew_source}
+
+
+def download(url, destination, expected):
+    if not https_url(url):
+        raise ValueError("source URL must be HTTPS")
+    if expected is not None and not SHA256.fullmatch(expected):
+        raise ValueError("invalid upstream source SHA-256")
+    dest_dir = destination.parent
+    dest_dir.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
-    size = 0
-    with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".download-", delete=False) as temp:
-        temporary = Path(temp.name)
+    count = 0
+    with tempfile.NamedTemporaryFile(dir=dest_dir, prefix=".threepm-", delete=False) as temp:
+        temp_path = Path(temp.name)
         try:
-            with urlopen(request, timeout=30) as response:
-                if urlparse(response.geturl()).scheme != "https":
+            with urlopen(Request(url, headers={"User-Agent": "3PM-metadata/0.3"}),
+                         timeout=60) as response:
+                if not https_url(response.geturl()):
                     raise ValueError("insecure archive redirect")
                 while True:
                     chunk = response.read(65536)
                     if not chunk:
                         break
-                    size += len(chunk)
-                    if size > LIMIT:
-                        raise ValueError("archive exceeds 512 MiB")
-                    temp.write(chunk)
+                    count += len(chunk)
+                    if count > LIMIT:
+                        raise ValueError("archive larger than 512 MiB")
                     digest.update(chunk)
-            actual = digest.hexdigest()
-            if expected and actual.lower() != expected.lower():
-                raise ValueError("upstream SHA-256 did not match archive")
+                    temp.write(chunk)
+            checksum = digest.hexdigest()
+            if expected is not None and checksum != expected.lower():
+                raise ValueError("upstream checksum mismatch")
             if destination.exists():
-                raise FileExistsError(f"archive already exists: {destination}")
-            temporary.replace(destination)
-            return actual
+                raise FileExistsError(f"refusing to overwrite: {destination}")
+            temp_path.replace(destination)
+            return checksum
         finally:
-            temporary.unlink(missing_ok=True)
+            temp_path.unlink(missing_ok=True)
 
 
-def detect_build(archive):
-    # Inspection only. Never extract, import, or execute archive members.
-    try:
-        with tarfile.open(archive, mode="r:gz") as tar:
-            found = set()
-            for index, entry in enumerate(tar):
-                if index >= 100000:
-                    raise ValueError("too many source archive members")
-                parts = entry.name.removeprefix("./").split("/")
-                if len(parts) == 2 and entry.isfile():
-                    found.add(parts[1])
-    except tarfile.TarError as exc:
-        raise ValueError(f"invalid gzip source tarball: {exc}") from exc
-    for filename, build in (
-        ("configure", "autotools"), ("CMakeLists.txt", "cmake"),
-        ("meson.build", "meson"), ("Cargo.toml", "cargo"), ("Makefile", "make")
-    ):
-        if filename in found:
-            return build
-    return "manual"
+def inspect(archive):
+    """Static inspection, with no tar extraction or execution."""
+    candidates = {}
+    indicators = []
+    with tarfile.open(archive, "r:gz") as tar:
+        for index, member in enumerate(tar):
+            if index >= 100000:
+                raise ValueError("archive has too many entries")
+            raw = member.name.removeprefix("./")
+            parts = raw.split("/")
+            if member.issym() or member.islnk() or member.isdev():
+                raise ValueError("unsupported link or device inside source archive")
+            if raw.startswith("/") or any(p in (".", "..") for p in parts):
+                raise ValueError("unsafe source archive member")
+            if not member.isfile() or len(parts) != 2:
+                continue
+            filename = parts[1]
+            if filename in BUILD_FILES + ("configure.ac", "configure.in", "pyproject.toml", "Cargo.lock"):
+                if member.size > 2_000_000:
+                    raise ValueError("build metadata exceeds inspection limit")
+                stream = tar.extractfile(member)
+                if stream:
+                    candidates[filename] = stream.read(2_000_001).decode("utf-8", errors="replace")
+    system = "manual"
+    for filename, engine in (("configure", "autotools"), ("CMakeLists.txt", "cmake"),
+                             ("meson.build", "meson"), ("Cargo.toml", "cargo"),
+                             ("Makefile", "make")):
+        if filename in candidates:
+            system = engine
+            break
+    if "configure.ac" in candidates or "configure.in" in candidates:
+        src = candidates.get("configure.ac", candidates.get("configure.in", ""))
+        indicators += [f"pkg-config: {m}" for m in re.findall(
+            r"PKG_CHECK_MODULES\(\s*\[?([A-Za-z0-9_]+)", src)]
+        indicators += [f"library check: {m}" for m in re.findall(
+            r"AC_CHECK_LIB\(\s*\[?([A-Za-z0-9_-]+)", src)]
+        indicators += [f"program check: {m}" for m in re.findall(
+            r"AC_PATH_PROG\(\s*\[?([A-Za-z0-9_-]+)", src)]
+    if "CMakeLists.txt" in candidates:
+        src = candidates["CMakeLists.txt"]
+        indicators += [f"CMake find_package: {m}" for m in re.findall(
+            r"find_package\(\s*([A-Za-z0-9_+-]+)", src, flags=re.I)]
+    if "meson.build" in candidates:
+        src = candidates["meson.build"]
+        indicators += [f"Meson dependency: {m}" for m in re.findall(
+            r"dependency\(\s*['\"]([^'\"]+)", src)]
+    if "Cargo.toml" in candidates:
+        src = candidates["Cargo.toml"]
+        indicators += [f"Cargo dependency: {m}" for m in re.findall(
+            r"(?m)^\s*([A-Za-z0-9_-]+)\s*=", src.split("[dependencies]", 1)[-1].split("\n[", 1)[0])]
+    commands = {
+        "autotools": ["./configure --prefix=$PREFIX", "make", "make install DESTDIR=$STAGE"],
+        "make": ["make", "make install PREFIX=$PREFIX DESTDIR=$STAGE"],
+        "cmake": ["cmake -S . -B build -DCMAKE_INSTALL_PREFIX=$PREFIX",
+                  "cmake --build build", "DESTDIR=$STAGE cmake --install build"],
+        "meson": ["meson setup build --prefix $PREFIX", "meson compile -C build",
+                  "DESTDIR=$STAGE meson install -C build"],
+        "cargo": ["cargo build --release --locked", "cargo install --path . --locked --root $PREFIX"],
+        "manual": []
+    }[system]
+    if system == "cargo" and "Cargo.lock" not in candidates:
+        indicators.append("Cargo.lock absent (current --locked installer may fail)")
+    return {"system": system, "build_files": sorted(candidates),
+            "dependency_indicators": sorted(set(indicators)),
+            "commands": commands}
 
 
-def render(d, system):
-    def value(text):
-        return json.dumps(text, ensure_ascii=True)
-    return (
-        "# GENERATED DRAFT: review provenance, dependencies and build flags.\n"
-        "# SHA-256 here pins the downloaded bytes; it is not a signature.\n"
-        "[package]\n"
-        f"name = {value(d['name'])}\n"
-        f"version = {value(d['version'])}\n"
-        "[recipe]\n"
-        'repository = "3pm-generated-draft"\n'
-        "revision = 1\n"
-        "[source]\n"
-        f"repository = {value(d['repository'])}\n"
-        f"origin = {value(d['origin'])}\n"
-        f"archive = {value(d['archive'])}\n"
-        f"sha256 = {value(d['hash'])}\n"
-        "[dependencies]\n"
-        "runtime = []\n"
-        "build = []\n"
-        "[build]\n"
-        f"system = {value(system)}\n"
-    )
+def render(d, info, status):
+    def q(x):
+        return json.dumps(x, ensure_ascii=True)
+    return "\n".join([
+        "# GENERATED 3PM DRAFT. Unresolved dependencies are NOT empty dependencies.",
+        f"# Discovery: {status}; see matching .analysis.json before installing.",
+        "[package]",
+        f"name = {q(d['name'])}",
+        f"version = {q(d['version'])}",
+        "[recipe]",
+        'repository = "3pm-generated-draft"',
+        "revision = 1",
+        "[source]",
+        f"repository = {q(d['source'])}",
+        f"origin = {q(d['origin'])}",
+        f"archive = {q(d['archive'])}",
+        f"sha256 = {q(d['sha256'])}",
+        "[dependencies]",
+        "runtime = []",
+        "build = []",
+        "[build]",
+        f"system = {q(info['system'])}",
+        ""
+    ])
+
+
+def produce(source, name, output, sources_path):
+    sources = catalog(sources_path)
+    if source not in sources:
+        raise ValueError(f"{source} does not exist in the source registry")
+    if source not in ADAPTERS:
+        raise ValueError(f"{source}: version lookup exists, but archive, build and dependency metadata are insufficient to draft safely")
+    if not IDENTITY.fullmatch(name):
+        raise ValueError("invalid package name")
+    result = ADAPTERS[source](name)
+    if not IDENTITY.fullmatch(result["version"]):
+        raise ValueError("unsupported upstream version identifier")
+    if not https_url(result["origin"]):
+        raise ValueError("insecure upstream origin")
+    output.mkdir(parents=True, exist_ok=True)
+    recipe = output / f"{name}.toml"
+    analysis = output / f"{name}.analysis.json"
+    archive = output / "archives" / f"{name}-{result['version']}.tar.gz"
+    if any(p.exists() for p in (recipe, analysis, archive)):
+        raise FileExistsError("output already exists; refusing to overwrite")
+    result["sha256"] = download(result["archive"], archive, result["sha256"])
+    inspection = inspect(archive)
+    # These upstream dependencies are evidence, not automatically compatible 3PM recipes.
+    # The native resolver requires exact package identities and a validated DAG.
+    native_resolved = False
+    missing = ["Dependency identities/versions are not validated against 3PM's native catalog"]
+    if result["source"] == "pypi":
+        missing.append("Python build backend is not implemented by 3PM")
+    if result["source"] == "crates-io":
+        missing.append("Cargo dependency graph and Cargo.lock are not verified by 3PM")
+    if inspection["system"] == "manual":
+        missing.append("No supported native build system identified")
+    report = {
+        "source": source, "name": name, "version": result["version"],
+        "archive": result["archive"], "sha256": result["sha256"],
+        "upstream_sha256_provided": source in ("pypi", "homebrew-core"),
+        "upstream_dependencies": result.get("source_dependencies", []),
+        "upstream_build_dependencies": result.get("build_dependencies", []),
+        "source_inspection": inspection,
+        "native_dependency_resolution": "unresolved" if not native_resolved else "resolved",
+        "unresolved": missing + inspection["dependency_indicators"],
+        "review_required": True,
+        "may_auto_install": False
+    }
+    recipe.write_text(render(result, inspection, "unresolved dependencies"), encoding="utf-8")
+    analysis.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"[3PM] DRAFT      {recipe}")
+    print(f"[3PM] ANALYSIS   {analysis}")
+    print(f"[3PM] SOURCE     {archive}")
+    print(f"[3PM] ENGINE     {inspection['system']} (static inference)")
+    print("[3PM] REVIEW     upstream requirements remain unresolved; no automatic install")
+    return report
 
 
 def self_test():
-    p = Links()
-    p.feed('<a href="make-4.4.tar.gz">a</a><a href="make-4.4.1.tar.gz">b</a>')
-    assert p.links == ["make-4.4.tar.gz", "make-4.4.1.tar.gz"]
-    assert IDENTITY.fullmatch("make") and not IDENTITY.fullmatch("../make")
-    sample = io.BytesIO()
-    with tarfile.open(fileobj=sample, mode="w:gz") as t:
-        info = tarfile.TarInfo("make-1.0/configure")
-        info.size = 0
-        t.addfile(info, io.BytesIO())
-    assert sample.getvalue()
-    data = {"name": "make", "version": "1.0", "repository": "gnu-ftp",
-            "origin": "https://ftp.gnu.org/gnu/make/",
-            "archive": "https://ftp.gnu.org/gnu/make/make-1.0.tar.gz", "hash": "a" * 64}
-    assert 'system = "autotools"' in render(data, "autotools")
-    print("3PM auto-recipe tests: passed")
+    sources = catalog(DEFAULT_CATALOG)
+    assert len(sources) == 50
+    assert all(s in sources for s in ADAPTERS)
+    assert not https_url("http://example.test/archive.tar.gz")
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode="w:gz") as tar:
+        for name, value in [("hello-1.0/configure", "#!/bin/sh\n"),
+                            ("hello-1.0/configure.ac", "AC_CHECK_LIB([m], [cos])\n")]:
+            payload = value.encode()
+            item = tarfile.TarInfo(name)
+            item.size = len(payload)
+            tar.addfile(item, io.BytesIO(payload))
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "hello.tar.gz"
+        path.write_bytes(data.getvalue())
+        info = inspect(path)
+        assert info["system"] == "autotools"
+        assert "library check: m" in info["dependency_indicators"]
+    draft = render({"name":"hello","version":"1.0","source":"gnu-ftp",
+                    "origin":"https://ftp.gnu.org/gnu/hello/",
+                    "archive":"https://ftp.gnu.org/gnu/hello/hello-1.0.tar.gz",
+                    "sha256":"a"*64}, info, "unresolved")
+    assert 'system = "autotools"' in draft and "unresolved dependencies" in draft
+    print("3PM metadata/recipe inspection tests: passed")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", nargs="?", choices=("gnu-ftp", "pypi"))
+    parser.add_argument("source", nargs="?")
     parser.add_argument("package", nargs="?")
     parser.add_argument("--output-dir", default="generated")
+    parser.add_argument("--sources", default=str(DEFAULT_CATALOG))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
         return 0
-    if not args.source or not args.package or not IDENTITY.fullmatch(args.package):
-        parser.error("source and valid package name are required")
-    dest = Path(args.output_dir)
-    recipe_file = dest / (args.package + ".toml")
-    if recipe_file.exists():
-        parser.error(f"recipe already exists: {recipe_file}")
-    d = gnu_source(args.package) if args.source == "gnu-ftp" else pypi_source(args.package)
-    if not IDENTITY.fullmatch(d["version"]):
-        raise ValueError("unsupported package version")
-    dest.mkdir(parents=True, exist_ok=True)
-    cache_dir = dest / "archives"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    local = cache_dir / f"{args.package}-{d['version']}.tar.gz"
-    if local.exists():
-        raise ValueError("archive already exists: refusing to reuse unverified bytes")
-    d["hash"] = download(d["archive"], local, d["hash"])
-    build = "manual" if args.source == "pypi" else detect_build(local)
-    with recipe_file.open("x", encoding="utf-8") as f:
-        f.write(render(d, build))
-    print(f"[3PM] ARCHIVE    {local}")
-    print(f"[3PM] SHA-256   {d['hash']}")
-    print(f"[3PM] RECIPE    {recipe_file} (draft; review before installation)")
-    print(f"[3PM] BUILD     {build} (inferred, not validated)")
+    if not args.source or not args.package:
+        parser.error("SOURCE and PACKAGE are required")
+    produce(args.source, args.package, Path(args.output_dir), Path(args.sources))
     return 0
 
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as exc:
         print(f"3pm draft: {exc}", file=sys.stderr)
         sys.exit(1)
