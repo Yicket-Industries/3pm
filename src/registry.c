@@ -66,8 +66,8 @@ static int load_sources(const char *path) {
         !valid_token(s->format) || !valid_url(s->url) ||
         (strcmp(s->platform,"linux") && strcmp(s->platform,"macos")) ||
         (strcmp(s->state,"catalog") && strcmp(s->state,"metadata")) ||
-        (strcmp(s->live,"yes") && strcmp(s->live,"no")) ||
-        ((strcmp(s->state,"metadata")==0) != (strcmp(s->live,"yes")==0))) {
+        (strcmp(s->live,"live") && strcmp(s->live,"no")) ||
+        ((strcmp(s->state,"metadata")==0) != (strcmp(s->live,"live")==0))) {
       fprintf(stderr,"3pm: invalid source registry entry on line %lu\n",line_no);
       result=-1;break;
     }
@@ -94,7 +94,7 @@ int threepm_registry_supports_metadata(const char *path, const char *source) {
   if (load_sources(default_path(path))<0) return -1;
   for (size_t i=0;i<source_count;i++) {
     if (!strcmp(sources[i].id,source))
-      return !strcmp(sources[i].live,"yes") ? 1 : 0;
+      return !strcmp(sources[i].live,"live") ? 1 : 0;
   }
   return 0;
 }
