@@ -33,6 +33,8 @@ static const Adapter adapters[]={
  {"spack","https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages/","/package.py",NULL,NULL},
  {"gnome","https://gitlab.gnome.org/api/v4/projects/GNOME%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
  {"xfce","https://gitlab.xfce.org/api/v4/projects/xfce%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
+ {"kde","https://invent.kde.org/api/v4/projects/plasma%2F","/repository/tags?per_page=1&order_by=updated&sort=desc",NULL,"name"},
+ {"kernel-org","https://www.kernel.org/releases.json","",NULL,"version"},
  {"nixpkgs","https://pkg.bot/api/repos/nix_unstable/","",NULL,"version"},
  {"gentoo","https://pkg.bot/api/repos/gentoo/","",NULL,"version"},
  {"alpine-aports","https://pkg.bot/api/repos/alpine_edge/","",NULL,"version"},
@@ -236,7 +238,12 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  }
  char url[1500];
  int len=-1;
- if(!strcmp(source,"maven-central")){
+ if(!strcmp(source,"kernel-org")){
+   if(strcmp(package,"stable") && strcmp(package,"mainline") && strcmp(package,"linux-next") && strncmp(package,"longterm",8)){
+     fputs("3pm: kernel-org accepts stable, mainline, linux-next, or longterm\n",stderr);return 2;
+   }
+   len=snprintf(url,sizeof(url),"%s",a->base);
+ }elseif(!strcmp(source,"maven-central")){
    const char *sep=strchr(package,':');
    if(!sep || sep==package || !sep[1] || strchr(sep+1,':')){
      fputs("3pm: Maven package must be group:artifact\n",stderr);return 2;
@@ -264,7 +271,7 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
  const char *obj=data;
  if(a->container)obj=lookup_container(obj,a->container);
  const int pkg_bot=strncmp(a->base,"https://pkg.bot/api/repos/",26)==0;
- const int gitlab_tags=(!strcmp(source,"gnome") || !strcmp(source,"xfce"));
+ const int gitlab_tags=(!strcmp(source,"gnome") || !strcmp(source,"xfce") || !strcmp(source,"kde"));
  if(gitlab_tags)obj=first_array_object(data);
  if(pkg_bot){
    const char *repo_field=member(data,"repo"),*slug_field=member(data,"slug");
@@ -279,6 +286,25 @@ int threepm_remote_query(const char *registry_path,const char *source,const char
      fprintf(stderr,"3pm: package identity mismatch from index: %s\n",url);
      free(data);return 1;
    }
+ }
+ if(!strcmp(source,"kernel-org")){
+   const char *arr=member(data,"releases");
+   const char *p=arr?white(arr):NULL;
+   if(!p || *p!='['){fputs("3pm: bad kernel releases payload\n",stderr);free(data);return 1;}
+   p=white(p+1);obj=NULL;
+   while(*p && *p!='}'){
+     if(*p!='{')break;
+     const char *mon=member(p,"moniker");
+     char name[64];
+     int match=mon && extract_string(mon,name,sizeof(name))==0 && !strcmp(name,package);
+     if(match){obj=p;break;}
+     const char *end=skip_value(p,0);
+     if(!end)break;
+     p=white(end);
+     if(*p==',')p=white(p+1);
+     else break;
+   }
+   if(!obj){fprintf(stderr,"3pm: kernel release channel not found: %s\n",package);free(data);return 1;}
  }
  const char *field=(obj && a->field)?member(obj,a->field):NULL;
  char version[256];
