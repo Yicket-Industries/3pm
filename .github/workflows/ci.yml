@@ -18,4 +18,4 @@ jobs:
       - name: Compile
         run: make -B CC=${{ matrix.compiler }} CFLAGS='-O2 -std=c11 -Wall -Wextra -Wpedantic -Werror'
       - name: Run tests
-        run: make test SHELL='sh -x'
+        run: make test
