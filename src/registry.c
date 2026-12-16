@@ -125,6 +125,7 @@ static int probe_source(const Probe *probe) {
      execlp("curl","curl","--silent","--show-error","--location",
        "--fail","--proto","=https","--proto-redir","=https",
        "--max-redirs","3","--connect-timeout","5","--max-time","12",
+       "--retry","2","--retry-delay","1","--retry-connrefused",
        "--max-filesize","2097152",
        "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
        "--output","/dev/null","--",
@@ -133,6 +134,7 @@ static int probe_source(const Probe *probe) {
      execlp("curl","curl","--silent","--show-error","--location","--head",
        "--fail","--proto","=https","--proto-redir","=https",
        "--max-redirs","3","--connect-timeout","5","--max-time","12",
+       "--retry","2","--retry-delay","1","--retry-connrefused",
        "--user-agent","3pm/0.2 (+https://github.com/Yicket-Industries/3pm)",
        "--output","/dev/null","--",probe->url,(char *)NULL);
    _exit(127);
