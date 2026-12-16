@@ -79,9 +79,19 @@ Queries use `curl` as an external HTTPS client (no shell evaluation of package n
 ./3pm query spack zlib
 ./3pm query gnome gtk
 ./3pm query xfce xfce4-panel
+./3pm query nixpkgs tmux
+./3pm query gentoo app-misc~2Ftmux
+./3pm query alpine-aports tmux
+./3pm query fedora tmux
+./3pm query opensuse tmux
+./3pm query slackbuilds tmux
+./3pm query artix tmux
+./3pm query manjaro tmux
+./3pm query kali tmux
+./3pm query parrot tmux
 ```
 
-Eighteen sources are now marked `live` (the others remain `no` in the registry). Each query prints the upstream version and precise metadata URL for auditability. For Debian, the result is the first version listed by the Debian Sources API, which may not be the version in your preferred release. Ubuntu returns the first matching source publication in Launchpad (not necessarily the newest version for a specific Ubuntu release). Void reads the literal `version=` assignment from its upstream template without evaluating shell code; packages requiring computed versions cannot be parsed. Spack reports the first numeric version declared in its upstream Python recipe (not necessarily the highest version). GNOME and Xfce report the most recently updated upstream GitLab tag, which is not necessarily the latest stable release. GitLab and raw GitHub fetches may be subject to upstream rate limits. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
+Twenty-eight sources are now marked `live` (the others remain `no` in the registry). Each query prints the upstream version and precise metadata URL for auditability. For Debian, the result is the first version listed by the Debian Sources API, which may not be the version in your preferred release. Ubuntu returns the first matching source publication in Launchpad (not necessarily the newest version for a specific Ubuntu release). Void reads the literal `version=` assignment from its upstream template without evaluating shell code; packages requiring computed versions cannot be parsed. Spack reports the first numeric version declared in its upstream Python recipe (not necessarily the highest version). GNOME and Xfce report the most recently updated upstream GitLab tag, which is not necessarily the latest stable release. GitLab and raw GitHub fetches may be subject to upstream rate limits. Ten distribution integrations use the third-party pkg.bot JSON API, which is populated from Repology and refreshed periodically rather than on each upstream release. Results from these sources are labeled `Indexed version`, not `Latest`; they may be weeks behind or differ by distribution branch. The fixed index choices are nixpkgs unstable, Gentoo, Alpine edge, Fedora 44, openSUSE Tumbleweed, SlackBuilds, Artix, Manjaro stable, Kali rolling, and Parrot. Gentoo requires a category-encoded package slug such as `app-misc~2Ftmux`. These indexes do not provide a verified package recipe or enable installation. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
 
 ## Package provenance
 
