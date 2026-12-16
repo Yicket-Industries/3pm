@@ -333,6 +333,8 @@ static void help(void) {
   puts("  query SOURCE PACKAGE Query live upstream package metadata over HTTPS");
   puts("  version, --version   Print full five-part build version");
   puts("  draft SOURCE NAME [--output-dir DIR]  Generate a pinned, untrusted recipe draft");
+  puts("  resolve SOURCE NAME       Discover metadata and inspect build prerequisites");
+  puts("  install --from SOURCE NAME  Generate a draft; approval required before installing");
   puts("Default install prefix: ~/.local/3pm; --system uses /usr/local (requires root).");
 }
 int main(int argc,char **argv) {
@@ -374,9 +376,13 @@ int main(int argc,char **argv) {
   if(pos>=argc||!strcmp(argv[pos],"--help")||!strcmp(argv[pos],"help")){help();return 0;}
   const char *cmd=argv[pos++];
   if(!strcmp(cmd,"version")||!strcmp(cmd,"--version")){printf("3pm %s\n",THREEPM_BUILD_VERSION);return 0;}
-  if(!strcmp(cmd,"draft")){
-    if(argc-pos!=2 && !(argc-pos==4 && !strcmp(argv[pos+2],"--output-dir"))){
-      fputs("Usage: 3pm draft SOURCE PACKAGE [--output-dir DIR]\n",stderr);
+  if(!strcmp(cmd,"draft")||!strcmp(cmd,"resolve")||
+     (!strcmp(cmd,"install") && pos<argc && !strcmp(argv[pos],"--from"))){
+    int offset=(!strcmp(cmd,"install"))?1:0;
+    if(argc-pos-offset!=2 && !(argc-pos-offset==4 && !strcmp(argv[pos+offset+2],"--output-dir"))){
+      fputs("Usage: 3pm draft SOURCE PACKAGE [--output-dir DIR]\n"
+            "       3pm resolve SOURCE PACKAGE [--output-dir DIR]\n"
+            "       3pm install --from SOURCE PACKAGE [--output-dir DIR]\n",stderr);
       return 2;
     }
     const char *script=THREEPM_DRAFT_SCRIPT;
@@ -387,11 +393,20 @@ int main(int argc,char **argv) {
         fputs("3pm: recipe generator not installed\n",stderr);return 1;
       }
     }
-    if(argc-pos==4)
-      execlp("python3","python3",script,argv[pos],argv[pos+1],
-             "--output-dir",argv[pos+3],(char *)NULL);
-    else
-      execlp("python3","python3",script,argv[pos],argv[pos+1],(char *)NULL);
+    if(argc-pos-offset==4){
+      if(sources_path)
+        execlp("python3","python3",script,argv[pos+offset],argv[pos+offset+1],
+               "--output-dir",argv[pos+offset+3],"--sources",sources_path,(char *)NULL);
+      else
+        execlp("python3","python3",script,argv[pos+offset],argv[pos+offset+1],
+               "--output-dir",argv[pos+offset+3],(char *)NULL);
+    }else{
+      if(sources_path)
+        execlp("python3","python3",script,argv[pos+offset],argv[pos+offset+1],
+               "--sources",sources_path,(char *)NULL);
+      else
+        execlp("python3","python3",script,argv[pos+offset],argv[pos+offset+1],(char *)NULL);
+    }
     perror("3pm: python3");return 127;
   }
   if(!strcmp(cmd,"installed")||!strcmp(cmd,"remove")){

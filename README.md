@@ -33,9 +33,11 @@ By default, 3PM installs as `/usr/bin/3pm`, with its registry at `/usr/share/3pm
 ```sh
 ./3pm draft gnu-ftp make --output-dir ./drafts
 ./3pm draft pypi requests --output-dir ./drafts
+./3pm resolve crates-io ripgrep --output-dir ./drafts
+./3pm install --from gnu-ftp hello --output-dir ./drafts
 ```
 
-This downloads the source archive, computes SHA-256 and writes a TOML draft. GNU FTP recipes infer a build system by checking archive member names (no extraction or execution). PyPI recipes default to `manual` because their Python build/install lifecycle is not yet implemented. Generated dependencies are placeholders; review the upstream source and recipe before building. Drafts explicitly set `reviewed = false`, and `3pm install` refuses to execute them until you check the adjacent `.analysis.json`, resolve dependencies, and change the flag to `true`. This is **not** automatic installation from all 50 sources, and metadata/checksums alone do not prove upstream authenticity. The generator requires Python 3.9+ and network access.
+This downloads the source archive, computes SHA-256 and writes a TOML draft. GNU FTP recipes infer a build system by checking archive member names (no extraction or execution). PyPI recipes default to `manual` because their Python build/install lifecycle is not yet implemented. Generated dependencies are placeholders; review the upstream source and recipe before building. Drafts explicitly set `reviewed = false`, and `3pm install` refuses to execute them until you check the adjacent `.analysis.json`, resolve dependencies, and change the flag to `true`. The `install --from` spelling intentionally stops at the generated draft instead of executing unknown source. Once the report is reviewed and all missing dependencies are resolved, set `reviewed = true` in the recipe, then run `3pm --recipes ./drafts install hello`. This is **not** automatic installation from all 50 sources, and metadata/checksums alone do not prove upstream authenticity. The generator requires Python 3.9+ and network access.
 
 ## Current commands
 

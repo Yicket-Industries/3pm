@@ -9,6 +9,8 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 "$BINARY" --recipes "$ROOT" list | grep -q '^tmux '
 "$BINARY" --recipes "$ROOT" search tmux | grep -q '^tmux 3.6a'
 "$BINARY" draft --help >/dev/null 2>&1 && { echo 'draft accepted invalid arguments' >&2; exit 1; } || :
+"$BINARY" resolve --help >/dev/null 2>&1 && { echo 'resolve accepted invalid arguments' >&2; exit 1; } || :
+"$BINARY" install --from >/dev/null 2>&1 && { echo 'install --from accepted missing arguments' >&2; exit 1; } || :
 "$BINARY" --recipes "$ROOT" source tmux | grep -q 'github.com/tmux/tmux'
 # The CLI must match the authoritative configured version and branch.
 numeric_version=$(sed -n 's/^PACKAGE_VERSION = //p' Makefile)
