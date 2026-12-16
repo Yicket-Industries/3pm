@@ -74,9 +74,11 @@ Queries use `curl` as an external HTTPS client (no shell evaluation of package n
 ./3pm query cpan Moose
 ./3pm query maven-central org.apache.commons:commons-lang3
 ./3pm query conda-forge numpy
+./3pm query ubuntu tmux
+./3pm query void-packages tmux
 ```
 
-Thirteen sources are now marked `live` (the others remain `no` in the registry). Each query prints the upstream version and precise metadata URL for auditability. For Debian, the result is the first version listed by the Debian Sources API, which may not be the version in your preferred release. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
+Fifteen sources are now marked `live` (the others remain `no` in the registry). Each query prints the upstream version and precise metadata URL for auditability. For Debian, the result is the first version listed by the Debian Sources API, which may not be the version in your preferred release. Ubuntu returns the first matching source publication in Launchpad (not necessarily the newest version for a specific Ubuntu release). Void reads the literal `version=` assignment from its upstream template without evaluating shell code; packages requiring computed versions cannot be parsed. The source must be listed as `metadata` in the registry. Queries are **read-only**; there is no automatic conversion or installation of Python, Rust, npm, Ruby or Homebrew packages. The tested command path requires an available `curl` executable, while the rest of the native C prototype does not.
 
 ## Package provenance
 
