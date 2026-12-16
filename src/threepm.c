@@ -1,5 +1,6 @@
 #include "sha256.h"
 #include "registry.h"
+#include "remote.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -254,6 +255,7 @@ static void help(void) {
   puts("  verify NAME FILE     Verify source archive SHA-256");
   puts("  repos [linux|macos|--validate] List and validate 50 registered sources");
   puts("  repo SOURCE_ID       Show source provenance and adapter status");
+  puts("  query SOURCE PACKAGE Query live upstream package metadata over HTTPS");
   puts("  version              Print build version");
   puts("No package downloads, builds, installation, or system modifications.");
 }
@@ -273,6 +275,10 @@ int main(int argc,char **argv) {
   if(!strcmp(cmd,"version")){puts("3pm 0.1.0-c");return 0;}
   if(!strcmp(cmd,"repos") || !strcmp(cmd,"repo"))
     return threepm_registry_command(sources_path,cmd,argc-pos,argv+pos);
+  if(!strcmp(cmd,"query")){
+    if(argc-pos!=2){fputs("Usage: 3pm query SOURCE PACKAGE\n",stderr);return 2;}
+    return threepm_remote_query(argv[pos],argv[pos+1]);
+  }
   if(load_catalog(directory)<0){fprintf(stderr,"3pm: %s\n",error_message);return 1;}
   qsort(packages,(size_t)package_count,sizeof(Package),compare_packages);
   if(!strcmp(cmd,"list")){
