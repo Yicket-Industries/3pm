@@ -382,7 +382,7 @@ if HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/r
   echo "modified installed file was removed" >&2; exit 1
 fi
 grep -Fq 'installed files changed' "$TMP/reject-removal.log"
-sed -i '/# changed locally/d' "$TMP/prefix/bin/demo"
+printf '#!/bin/sh\necho 3pm-demo\n' > "$TMP/prefix/bin/demo"
 # Normal removal clears tracked ownership and receipt.
 HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/remove.log" 2>&1
 test ! -e "$TMP/prefix/bin/demo"
