@@ -1,5 +1,5 @@
 # 3PM source catalog v1: id	platform	kind	https_url	metadata_format	state
-# state=catalog means source identity registered, NO live adapter and NO install capability
+# state=catalog: identity only; metadata: live HTTPS metadata query supported; neither implies install capability
 arch-official	linux	distro	https://gitlab.archlinux.org/archlinux/packaging/packages	arch-pkgbuild	catalog
 arch-aur	linux	community	https://aur.archlinux.org	arch-pkgbuild	catalog
 nixpkgs	linux	distro	https://github.com/NixOS/nixpkgs	nix-expression	catalog
@@ -33,10 +33,10 @@ gnome	linux	upstream	https://gitlab.gnome.org/GNOME	upstream-git	catalog
 kde	linux	upstream	https://invent.kde.org	upstream-git	catalog
 xfce	linux	upstream	https://gitlab.xfce.org	upstream-git	catalog
 kernel-org	linux	upstream	https://cdn.kernel.org/pub/linux/	source-archive	catalog
-pypi	linux	language	https://pypi.org	pypi	catalog
-crates-io	linux	language	https://crates.io	cargo	catalog
-homebrew-core	macos	mac-packages	https://github.com/Homebrew/homebrew-core	brew-formula	catalog
-homebrew-cask	macos	mac-apps	https://github.com/Homebrew/homebrew-cask	brew-cask	catalog
+pypi	linux	language	https://pypi.org	pypi	metadata
+crates-io	linux	language	https://crates.io	cargo	metadata
+homebrew-core	macos	mac-packages	https://github.com/Homebrew/homebrew-core	brew-formula	metadata
+homebrew-cask	macos	mac-apps	https://github.com/Homebrew/homebrew-cask	brew-cask	metadata
 macports	macos	mac-packages	https://github.com/macports/macports-ports	portfile	catalog
 fink	macos	mac-packages	https://github.com/fink/fink-distributions	fink-info	catalog
 pkgsrc	macos	cross-platform	https://github.com/NetBSD/pkgsrc	pkgsrc-makefile	catalog
@@ -45,8 +45,8 @@ spack	macos	cross-platform	https://github.com/spack/spack-packages	spack-recipe	
 pkgx-pantry	macos	mac-packages	https://github.com/pkgxdev/pantry	pkgx-yaml	catalog
 rudix	macos	mac-packages	https://github.com/rudix-mac/rudix	rudix-ports	catalog
 flakehub	macos	cross-platform	https://flakehub.com	nix-flake	catalog
-npm	macos	language	https://www.npmjs.com	npm	catalog
-rubygems	macos	language	https://rubygems.org	gem	catalog
+npm	macos	language	https://www.npmjs.com	npm	metadata
+rubygems	macos	language	https://rubygems.org	gem	metadata
 luarocks	macos	language	https://luarocks.org	luarocks	catalog
 cpan	macos	language	https://www.cpan.org	cpan	catalog
 maven-central	macos	language	https://repo.maven.apache.org/maven2	maven	catalog
