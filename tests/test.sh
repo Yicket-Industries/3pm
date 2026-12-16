@@ -371,20 +371,28 @@ HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo
 test -x "$TMP/prefix/bin/demo"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
-HOME="$TMP/home" "$BINARY" --prefix "$TMP/prefix" installed | grep -Eq '^demo +1\.0 recompiling an identical recipe.
+HOME="$TMP/home" "$BINARY" --prefix "$TMP/prefix" installed | grep -Eq '^demo +1\.0$'
+# Installed receipts should prevent recompiling an identical recipe.
 HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reinstall.log" 2>&1
 grep -Fq 'SKIP' "$TMP/reinstall.log"
-# Losing a receipt must not force recompilation when a verified worktree exists.
+# Modified package-owned files must never be removed without explicit repair.
+printf '\n# changed locally\n' >> "$TMP/prefix/bin/demo"
+if HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/reject-removal.log" 2>&1; then
+  echo "modified installed file was removed" >&2; exit 1
+fi
+grep -Fq 'installed files changed' "$TMP/reject-removal.log"
+sed -i '/# changed locally/d' "$TMP/prefix/bin/demo"
+# Normal removal clears tracked ownership and receipt.
+HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/remove.log" 2>&1
+test ! -e "$TMP/prefix/bin/demo"
+HOME="$TMP/home" "$BINARY" --prefix "$TMP/prefix" installed | grep -q 'No tracked packages.'
+# Reinstalling into the same prefix should reuse the compiled worktree.
 test -n "$(find "$TMP/home/.cache/3pm/build" -name '.3pm-build-ok' -print -quit)"
-rm "$TMP/prefix/share/3pm/receipts/demo"
 HOME="$TMP/home" THREEPM_TEST_ARCHIVE="$TMP/demo-source.tar.gz" PATH="$TMP/bin:$PATH" \
   "$BINARY" --yes --recipes "$TMP/fixture-recipes" --prefix "$TMP/prefix" install demo > "$TMP/reuse.log" 2>&1
 grep -Fq 'reusing compiled worktree' "$TMP/reuse.log"
 test "$("$TMP/prefix/bin/demo")" = 3pm-demo
-HOME="$TMP/home" "$BINARY" --yes --prefix "$TMP/prefix" remove demo > "$TMP/remove.log" 2>&1
-test ! -e "$TMP/prefix/bin/demo"
-HOME="$TMP/home" "$BINARY" --prefix "$TMP/prefix" installed | grep -q 'No tracked packages.'
 # A pinned, platform-matched binary should bypass source building entirely.
 os=$(uname -s)
 case "$os" in Linux) os=linux ;; Darwin) os=macos ;; esac
